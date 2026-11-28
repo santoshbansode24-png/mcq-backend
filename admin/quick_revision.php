@@ -19,6 +19,43 @@ $board_name = $_SESSION['board_name'];
 
 require_once '../config/db.php';
 
+// Handle Sample CSV Downloads (UTF-8 BOM for Marathi Excel compatibility)
+if (isset($_GET['action']) && in_array($_GET['action'], ['download_reel_sample', 'download_qa_sample'])) {
+    $isReelSample = ($_GET['action'] === 'download_reel_sample');
+    $filename = $isReelSample ? 'reel_bilingual_sample.csv' : 'quick_revision_bilingual_sample.csv';
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    $out = fopen('php://output', 'w');
+    fputs($out, "\xEF\xBB\xBF");
+    if ($isReelSample) {
+        fputcsv($out, ['Question', 'Option_A', 'Option_B', 'Correct', 'Explanation', 'Question_MR', 'Option_A_MR', 'Option_B_MR', 'Correct_MR', 'Explanation_MR']);
+        fputcsv($out, [
+            'Have you ever wondered why an astronaut floats in space? Many students think there is zero gravity there... So tell me, why does an astronaut actually feel weightless?',
+            'State of orbital free fall',
+            'Absence of all gravity',
+            'A',
+            'Step 1: First, remember that gravity is still strong in orbit... about 90 percent of Earths gravity.|Step 2: Both the astronaut and the spacecraft are falling freely toward Earth together, so there is no floor pushing back.|Step 3: Exam Tip: Weightlessness happens due to orbital free fall, not zero gravity.',
+            'अंतराळवीर अवकाशात का तरंगतात, असा प्रश्न तुम्हाला पडला असेल... चला तर सांगा, अंतराळवीराला अवकाशात वजनहीन का वाटते?',
+            'कक्षीय मुक्त पतन (Orbital Free Fall)',
+            'गुरुत्वाकर्षणाचा पूर्ण अभाव',
+            'A',
+            'Step 1: लक्षात ठेवा, अवकाशातही पृथ्वीचे गुरुत्वाकर्षण असते... सुमारे 90 टक्के.|Step 2: अंतराळवीर आणि यान हे दोघेही एकत्र पृथ्वीकडे मुक्त पतन करत असतात, त्यामुळे पायाखाली कोणताही दाब जाणवत नाही.|Step 3: परीक्षेसाठी टीप: वजनहीनता ही मुक्त पतनामुळे जाणवते, शून्य गुरुत्वाकर्षणामुळे नाही.'
+        ]);
+    } else {
+        fputcsv($out, ['Question', 'Answer', 'Explanation', 'Question_MR', 'Answer_MR', 'Explanation_MR']);
+        fputcsv($out, [
+            'What is the SI unit of Universal Gravitational Constant (G)?',
+            'Nm²/kg²',
+            'Determined experimentally by Henry Cavendish... its value is 6.673 × 10⁻¹¹ Nm²/kg² everywhere in the universe.',
+            'वैश्विक गुरुत्वाकर्षण स्थिरांक (G) चे SI एकक काय आहे?',
+            'Nm²/kg²',
+            'हेन्री कॅव्हेंडिश यांनी याचे मूल्य शोधले... विश्वात सर्वत्र G चे मूल्य 6.673 × 10⁻¹¹ Nm²/kg² स्थिर राहते.'
+        ]);
+    }
+    fclose($out);
+    exit();
+}
+
 // Handle Delete
 if (isset($_GET['delete'])) {
     $id = intval($_GET['delete']);
@@ -80,42 +117,162 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         rewind($stream);
 
         $rowNum = 0;
+        $isReelCsv = false;
+        $hasMarathiCols = false;
+        $key_points_mr = [];
+
         while (($data = fgetcsv($stream)) !== false) {
             $rowNum++;
             if (empty($data) || count($data) < 2) continue;
 
-            $q = trim($data[0] ?? '');
-            $a = trim($data[1] ?? '');
-            $e = trim($data[2] ?? '');
+            $col0 = trim($data[0] ?? '');
+            $col1 = trim($data[1] ?? '');
+            $col2 = trim($data[2] ?? '');
+            $col3 = trim($data[3] ?? '');
+            $col4 = trim($data[4] ?? '');
 
-            // Skip header row
-            if ($rowNum === 1 && (strtolower($q) === 'question' || strtolower($a) === 'answer')) {
+            // Detect header row & format (3-col Q&A, 5-col Reel, 6-col Bilingual Q&A, or 10-col Bilingual Reel)
+            if ($rowNum === 1 && (stripos($col0, 'question') !== false || stripos($col1, 'answer') !== false || stripos($col1, 'option') !== false)) {
+                if (stripos($col1, 'option') !== false || stripos($col3, 'correct') !== false) {
+                    $isReelCsv = true;
+                }
+                if (count($data) >= 10 || ($isReelCsv === false && count($data) >= 6 && stripos($data[3] ?? '', 'question') !== false)) {
+                    $hasMarathiCols = true;
+                }
                 continue;
             }
 
-            if (!empty($q) && !empty($a)) {
-                $key_points[] = [
-                    'q' => sanitizeInput($q), 
-                    'a' => sanitizeInput($a),
-                    'e' => sanitizeInput($e)
-                ];
+            // Auto-detect Reel format even without header if col3 is A/B
+            if (!$isReelCsv && count($data) >= 5 && in_array(strtoupper($col3), ['A', 'B'])) {
+                $isReelCsv = true;
+            }
+            if (!$hasMarathiCols && (($isReelCsv && count($data) >= 10) || (!$isReelCsv && count($data) >= 6))) {
+                $hasMarathiCols = true;
+            }
+
+            if ($isReelCsv) {
+                $q = $col0;
+                $optA = $col1;
+                $optB = $col2;
+                $correct = strtoupper($col3) === 'B' ? 'B' : 'A';
+                $e = $col4;
+                $a = ($correct === 'B') ? $optB : $optA;
+
+                if (!empty($q) && !empty($optA) && !empty($optB)) {
+                    $key_points[] = [
+                        'q' => sanitizeInput($q),
+                        'opt_a' => sanitizeInput($optA),
+                        'opt_b' => sanitizeInput($optB),
+                        'correct' => $correct,
+                        'a' => sanitizeInput($a),
+                        'e' => sanitizeInput($e)
+                    ];
+                }
+
+                if ($hasMarathiCols && !empty(trim($data[5] ?? ''))) {
+                    $qMr = trim($data[5] ?? '');
+                    $optAMr = trim($data[6] ?? '');
+                    $optBMr = trim($data[7] ?? '');
+                    $correctMr = strtoupper(trim($data[8] ?? $correct)) === 'B' ? 'B' : 'A';
+                    $eMr = trim($data[9] ?? '');
+                    $aMr = ($correctMr === 'B') ? $optBMr : $optAMr;
+
+                    if (!empty($qMr) && !empty($optAMr) && !empty($optBMr)) {
+                        $key_points_mr[] = [
+                            'q' => sanitizeInput($qMr),
+                            'opt_a' => sanitizeInput($optAMr),
+                            'opt_b' => sanitizeInput($optBMr),
+                            'correct' => $correctMr,
+                            'a' => sanitizeInput($aMr),
+                            'e' => sanitizeInput($eMr)
+                        ];
+                    }
+                }
+            } else {
+                if (!empty($col0) && !empty($col1)) {
+                    $key_points[] = [
+                        'q' => sanitizeInput($col0),
+                        'a' => sanitizeInput($col1),
+                        'e' => sanitizeInput($col2)
+                    ];
+                }
+                if ($hasMarathiCols && !empty(trim($data[3] ?? '')) && !empty(trim($data[4] ?? ''))) {
+                    $key_points_mr[] = [
+                        'q' => sanitizeInput(trim($data[3] ?? '')),
+                        'a' => sanitizeInput(trim($data[4] ?? '')),
+                        'e' => sanitizeInput(trim($data[5] ?? ''))
+                    ];
+                }
             }
         }
         fclose($stream);
     }
 
-    // 2. Handle Manual Inputs
-    $questions = $_POST['questions'] ?? [];
-    $answers = $_POST['answers'] ?? [];
-    $explanations = $_POST['explanations'] ?? [];
-    
-    for ($i = 0; $i < count($questions); $i++) {
-        if (!empty(trim($questions[$i])) && !empty(trim($answers[$i]))) {
-            $key_points[] = [
-                'q' => sanitizeInput($questions[$i]),
-                'a' => sanitizeInput($answers[$i]),
-                'e' => isset($explanations[$i]) ? sanitizeInput($explanations[$i]) : ''
-            ];
+    // 2. Handle Manual Inputs (Quick Revision Q&A + Reel 2-Option Builder)
+    $upload_mode = $_POST['upload_mode'] ?? 'qa';
+    if ($upload_mode === 'reel') {
+        $rQuestions = $_POST['reel_questions'] ?? [];
+        $rOptA = $_POST['reel_opt_a'] ?? [];
+        $rOptB = $_POST['reel_opt_b'] ?? [];
+        $rCorrect = $_POST['reel_correct'] ?? [];
+        $rExp = $_POST['reel_explanations'] ?? [];
+        $rQuestionsMr = $_POST['reel_questions_mr'] ?? [];
+        $rOptAMr = $_POST['reel_opt_a_mr'] ?? [];
+        $rOptBMr = $_POST['reel_opt_b_mr'] ?? [];
+        $rExpMr = $_POST['reel_explanations_mr'] ?? [];
+
+        for ($i = 0; $i < count($rQuestions); $i++) {
+            $qVal = trim($rQuestions[$i] ?? '');
+            $aVal = trim($rOptA[$i] ?? '');
+            $bVal = trim($rOptB[$i] ?? '');
+            $cVal = strtoupper(trim($rCorrect[$i] ?? 'A')) === 'B' ? 'B' : 'A';
+            if (!empty($qVal) && !empty($aVal) && !empty($bVal)) {
+                $key_points[] = [
+                    'q' => sanitizeInput($qVal),
+                    'opt_a' => sanitizeInput($aVal),
+                    'opt_b' => sanitizeInput($bVal),
+                    'correct' => $cVal,
+                    'a' => sanitizeInput($cVal === 'B' ? $bVal : $aVal),
+                    'e' => sanitizeInput($rExp[$i] ?? '')
+                ];
+            }
+            $qMrVal = trim($rQuestionsMr[$i] ?? '');
+            $aMrVal = trim($rOptAMr[$i] ?? '');
+            $bMrVal = trim($rOptBMr[$i] ?? '');
+            if (!empty($qMrVal) && !empty($aMrVal) && !empty($bMrVal)) {
+                $key_points_mr[] = [
+                    'q' => sanitizeInput($qMrVal),
+                    'opt_a' => sanitizeInput($aMrVal),
+                    'opt_b' => sanitizeInput($bMrVal),
+                    'correct' => $cVal,
+                    'a' => sanitizeInput($cVal === 'B' ? $bMrVal : $aMrVal),
+                    'e' => sanitizeInput($rExpMr[$i] ?? '')
+                ];
+            }
+        }
+    } else {
+        $questions = $_POST['questions'] ?? [];
+        $answers = $_POST['answers'] ?? [];
+        $explanations = $_POST['explanations'] ?? [];
+        $questions_mr = $_POST['questions_mr'] ?? [];
+        $answers_mr = $_POST['answers_mr'] ?? [];
+        $explanations_mr = $_POST['explanations_mr'] ?? [];
+        
+        for ($i = 0; $i < count($questions); $i++) {
+            if (!empty(trim($questions[$i] ?? '')) && !empty(trim($answers[$i] ?? ''))) {
+                $key_points[] = [
+                    'q' => sanitizeInput($questions[$i]),
+                    'a' => sanitizeInput($answers[$i]),
+                    'e' => isset($explanations[$i]) ? sanitizeInput($explanations[$i]) : ''
+                ];
+            }
+            if (!empty(trim($questions_mr[$i] ?? '')) && !empty(trim($answers_mr[$i] ?? ''))) {
+                $key_points_mr[] = [
+                    'q' => sanitizeInput($questions_mr[$i]),
+                    'a' => sanitizeInput($answers_mr[$i]),
+                    'e' => isset($explanations_mr[$i]) ? sanitizeInput($explanations_mr[$i]) : ''
+                ];
+            }
         }
     }
     
@@ -123,6 +280,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $message = "Error: Please add at least one Q&A pair via form or CSV.";
     } else {
         $json_points = json_encode($key_points, JSON_UNESCAPED_UNICODE);
+        $json_points_mr = !empty($key_points_mr) ? json_encode($key_points_mr, JSON_UNESCAPED_UNICODE) : null;
         
         try {
             // Check if revision already exists for this chapter (Upsert)
@@ -138,10 +296,16 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     $stmt = $pdo->prepare("UPDATE quick_revision SET title_hi = ?, summary_hi = ?, key_points_hi = ?, created_at = NOW() WHERE revision_id = ?");
                     $stmt->execute([$title, $summary, $json_points, $existingId]);
                 } else {
-                    $stmt = $pdo->prepare("UPDATE quick_revision SET title = ?, summary = ?, key_points = ?, created_at = NOW() WHERE revision_id = ?");
-                    $stmt->execute([$title, $summary, $json_points, $existingId]);
+                    if ($json_points_mr !== null) {
+                        $stmt = $pdo->prepare("UPDATE quick_revision SET title = ?, summary = ?, key_points = ?, key_points_mr = ?, created_at = NOW() WHERE revision_id = ?");
+                        $stmt->execute([$title, $summary, $json_points, $json_points_mr, $existingId]);
+                    } else {
+                        $stmt = $pdo->prepare("UPDATE quick_revision SET title = ?, summary = ?, key_points = ?, created_at = NOW() WHERE revision_id = ?");
+                        $stmt->execute([$title, $summary, $json_points, $existingId]);
+                    }
                 }
-                $message = "Quick Revision updated successfully (" . strtoupper($lang) . ")! (" . count($key_points) . " points)";
+                $mrNote = ($json_points_mr !== null) ? " + Marathi (" . count($key_points_mr) . " points)" : "";
+                $message = "Quick Revision updated successfully (" . strtoupper($lang) . ")! (" . count($key_points) . " points{$mrNote})";
             } else {
                 if ($lang === 'mr') {
                     $stmt = $pdo->prepare("INSERT INTO quick_revision (chapter_id, title, summary, key_points, title_mr, summary_mr, key_points_mr) VALUES (?, ?, ?, ?, ?, ?, ?)");
@@ -150,10 +314,16 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     $stmt = $pdo->prepare("INSERT INTO quick_revision (chapter_id, title, summary, key_points, title_hi, summary_hi, key_points_hi) VALUES (?, ?, ?, ?, ?, ?, ?)");
                     $stmt->execute([$chapter_id, $title, $summary, $json_points, $title, $summary, $json_points]);
                 } else {
-                    $stmt = $pdo->prepare("INSERT INTO quick_revision (chapter_id, title, summary, key_points) VALUES (?, ?, ?, ?)");
-                    $stmt->execute([$chapter_id, $title, $summary, $json_points]);
+                    if ($json_points_mr !== null) {
+                        $stmt = $pdo->prepare("INSERT INTO quick_revision (chapter_id, title, summary, key_points, key_points_mr) VALUES (?, ?, ?, ?, ?)");
+                        $stmt->execute([$chapter_id, $title, $summary, $json_points, $json_points_mr]);
+                    } else {
+                        $stmt = $pdo->prepare("INSERT INTO quick_revision (chapter_id, title, summary, key_points) VALUES (?, ?, ?, ?)");
+                        $stmt->execute([$chapter_id, $title, $summary, $json_points]);
+                    }
                 }
-                $message = "Quick Revision added successfully (" . strtoupper($lang) . ")! (" . count($key_points) . " points)";
+                $mrNote = ($json_points_mr !== null) ? " + Marathi (" . count($key_points_mr) . " points)" : "";
+                $message = "Quick Revision added successfully (" . strtoupper($lang) . ")! (" . count($key_points) . " points{$mrNote})";
             }
         } catch (PDOException $e) {
             $message = "Error: Database error - " . $e->getMessage();
@@ -236,6 +406,14 @@ $revisions = $revisions_query->fetchAll();
         .btn-plus { background: #28a745; color: white; margin-top: 10px; }
         
         .csv-section { background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px dashed #ccc; }
+        .mode-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; }
+        .mode-tab-btn { padding: 10px 20px; border-radius: 10px; border: 2px solid #e2e8f0; background: #f8fafc; color: #475569; font-weight: 700; cursor: pointer; font-size: 14px; transition: all 0.2s; }
+        .mode-tab-btn.active { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-color: #667eea; box-shadow: 0 4px 12px rgba(102,126,234,0.3); }
+        .prompt-box { background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 10px; padding: 15px; margin-bottom: 20px; }
+        .prompt-box-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .prompt-pre { background: #1e293b; color: #e2e8f0; padding: 12px; border-radius: 8px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; max-height: 180px; overflow-y: auto; font-family: Consolas, monospace; }
+        .btn-copy { background: #7c3aed; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .reel-row { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
         
         /* Centered Switch Board Button */
         .header { position: relative; }
@@ -307,14 +485,64 @@ $revisions = $revisions_query->fetchAll();
             });
         }
 
+        function switchUploadMode(mode) {
+            document.getElementById('upload_mode_input').value = mode;
+            document.getElementById('tab_btn_reel').classList.toggle('active', mode === 'reel');
+            document.getElementById('tab_btn_qa').classList.toggle('active', mode === 'qa');
+
+            document.getElementById('prompt_reel_box').style.display = mode === 'reel' ? 'block' : 'none';
+            document.getElementById('prompt_qa_box').style.display = mode === 'qa' ? 'block' : 'none';
+
+            document.getElementById('csv_hint_reel').style.display = mode === 'reel' ? 'block' : 'none';
+            document.getElementById('csv_hint_qa').style.display = mode === 'qa' ? 'block' : 'none';
+
+            document.getElementById('manual_reel_section').style.display = mode === 'reel' ? 'block' : 'none';
+            document.getElementById('manual_qa_section').style.display = mode === 'qa' ? 'block' : 'none';
+        }
+
+        function copyPromptText(preId, btn) {
+            const text = document.getElementById(preId).textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                const orig = btn.textContent;
+                btn.textContent = '✅ Copied!';
+                setTimeout(() => { btn.textContent = orig; }, 2000);
+            });
+        }
+
+        function addReelRow() {
+            const container = document.getElementById('reel_list');
+            const div = document.createElement('div');
+            div.className = 'reel-row';
+            div.innerHTML = `
+                <div class="form-grid" style="margin-bottom:8px;">
+                    <textarea name="reel_questions[]" placeholder="English Question (First explain what the question asks, then ask with natural pauses ...)" style="grid-column: span 2; height: 60px;"></textarea>
+                    <input type="text" name="reel_opt_a[]" placeholder="Option A">
+                    <input type="text" name="reel_opt_b[]" placeholder="Option B">
+                    <select name="reel_correct[]"><option value="A">Correct: Option A</option><option value="B">Correct: Option B</option></select>
+                    <textarea name="reel_explanations[]" placeholder="Step 1: ...|Step 2: ...|Step 3: ..." style="grid-column: span 2; height: 60px;"></textarea>
+                </div>
+                <div class="form-grid" style="margin-bottom:8px; background:#f5f3ff; padding:8px; border-radius:6px;">
+                    <textarea name="reel_questions_mr[]" placeholder="Marathi Question (Optional - मराठी प्रश्न)" style="grid-column: span 2; height: 50px;"></textarea>
+                    <input type="text" name="reel_opt_a_mr[]" placeholder="Option A (Marathi)">
+                    <input type="text" name="reel_opt_b_mr[]" placeholder="Option B (Marathi)">
+                    <textarea name="reel_explanations_mr[]" placeholder="Marathi Steps: Step 1: ...|Step 2: ...|Step 3: ..." style="grid-column: span 2; height: 50px;"></textarea>
+                </div>
+                <button type="button" class="btn-small btn-remove" onclick="this.parentElement.remove()">Remove Reel Card</button>
+            `;
+            container.appendChild(div);
+        }
+
         function addQuaRow() {
             const container = document.getElementById('qa_list');
             const div = document.createElement('div');
             div.className = 'qa-row';
             div.innerHTML = `
-                <input type="text" name="questions[]" placeholder="Question" required>
-                <input type="text" name="answers[]" placeholder="Answer" required>
-                <textarea name="explanations[]" placeholder="Explanation (Optional)"></textarea>
+                <input type="text" name="questions[]" placeholder="Question (EN)">
+                <input type="text" name="answers[]" placeholder="Answer (EN)">
+                <textarea name="explanations[]" placeholder="Explanation (EN - Optional)"></textarea>
+                <input type="text" name="questions_mr[]" placeholder="Question (MR - Optional)">
+                <input type="text" name="answers_mr[]" placeholder="Answer (MR - Optional)">
+                <textarea name="explanations_mr[]" placeholder="Explanation (MR - Optional)"></textarea>
                 <button type="button" class="btn-small btn-remove" onclick="this.parentElement.remove()">X</button>
             `;
             container.appendChild(div);
@@ -366,9 +594,61 @@ $revisions = $revisions_query->fetchAll();
     
     <div class="container">
         <div class="card">
-            <h2>Add Quick Revision</h2>
+            <h2>Add Reel / Quick Revision Content</h2>
             <?php if($message): ?><div class="alert"><?php echo $message; ?></div><?php endif; ?>
+
+            <div class="mode-tabs">
+                <button type="button" id="tab_btn_reel" class="mode-tab-btn active" onclick="switchUploadMode('reel')">🎬 Reel Feature (2 Options + Step Voice)</button>
+                <button type="button" id="tab_btn_qa" class="mode-tab-btn" onclick="switchUploadMode('qa')">⚡ Quick Revision (Q&A)</button>
+            </div>
+
+            <!-- AI Prompt Boxes -->
+            <div id="prompt_reel_box" class="prompt-box">
+                <div class="prompt-box-header">
+                    <strong style="color:#5b21b6;">🤖 Reel AI Prompt (Human-Voice Pauses + 2 Options + Bilingual EN/MR)</strong>
+                    <button type="button" class="btn-copy" onclick="copyPromptText('prompt_reel_text', this)">📋 Copy Reel Prompt</button>
+                </div>
+                <pre id="prompt_reel_text" class="prompt-pre">You are an expert, friendly Indian teacher creating short interactive Revision Reels for students.
+Generate 10 high-impact Revision Reel cards for the topic: "[INSERT CHAPTER / TOPIC NAME]".
+
+STRICT RULES FOR VOICE & TEACHING STYLE:
+1. Question (Question / Question_MR):
+   - Do NOT just write a dry one-line question. First briefly explain what the question is actually asking in simple, relatable words, then ask the question clearly.
+   - Write it so an AI voice reads it like a warm human teacher: use natural commas , and ... for breathing pauses.
+2. Two Options (Option_A, Option_B and Option_A_MR, Option_B_MR):
+   - Give exactly 2 crisp, meaningful options. Correct must be A or B.
+3. Step-by-Step Explanation (Explanation / Explanation_MR):
+   - Format strictly as 3 steps separated by | (pipe): Step 1: ...|Step 2: ...|Step 3: ...
+   - Step 1: Explain the core concept behind the question in simple human language (with natural pauses using , and ...).
+   - Step 2: Walk through step-by-step why the correct option is right and why the other option is wrong.
+   - Step 3: Give a quick exam memory tip or formula.
+4. Bilingual Translation System (for the app's EN | मराठी button):
+   - Provide BOTH English AND natural, fluent Marathi in the same CSV so English shows by default and Marathi shows when the user taps the translation button.
+
+OUTPUT FORMAT (UTF-8 CSV, wrap every field in double quotes):
+"Question","Option_A","Option_B","Correct","Explanation","Question_MR","Option_A_MR","Option_B_MR","Correct_MR","Explanation_MR"</pre>
+            </div>
+
+            <div id="prompt_qa_box" class="prompt-box" style="display:none;">
+                <div class="prompt-box-header">
+                    <strong style="color:#5b21b6;">🤖 Quick Revision AI Prompt (Q&A + Bilingual EN/MR)</strong>
+                    <button type="button" class="btn-copy" onclick="copyPromptText('prompt_qa_text', this)">📋 Copy Quick Revision Prompt</button>
+                </div>
+                <pre id="prompt_qa_text" class="prompt-pre">You are an expert teacher creating Quick Revision notes for students.
+Generate 15 crisp Question-Answer-Explanation revision points for the topic: "[INSERT CHAPTER / TOPIC NAME]".
+
+RULES:
+1. Keep the classic Quick Revision Q&A style: clear exam-focused Question, concise Answer, and helpful Explanation.
+2. Write in a clear, human-readable tone with natural punctuation (, and ...) so Text-to-Speech reads it smoothly with proper pauses.
+3. Bilingual Translation System (for the app's EN | मराठी button):
+   - Provide BOTH English AND natural, accurate Marathi in the same CSV so English shows by default and Marathi shows when the user taps the translation button.
+
+OUTPUT FORMAT (UTF-8 CSV, wrap every field in double quotes):
+"Question","Answer","Explanation","Question_MR","Answer_MR","Explanation_MR"</pre>
+            </div>
+
             <form method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="upload_mode" id="upload_mode_input" value="reel">
                 <div class="form-grid">
                     <!-- Dropdowns -->
                     <select id="class_select" onchange="filterSubjects()" required>
@@ -401,19 +681,54 @@ $revisions = $revisions_query->fetchAll();
 
                 <div class="csv-section">
                     <h3>📂 Option 1: Upload CSV (Bulk Import)</h3>
-                    <p style="font-size: 13px; color: #666; margin-bottom: 10px;">Format: <code>Question, Answer, Explanation</code> (3 Columns). First row header ignored. UTF-8 Devanagari supported.</p>
+                    <div id="csv_hint_reel" style="font-size: 13px; color: #555; margin-bottom: 10px;">
+                        <strong>🎬 Reel CSV Format (5-col or 10-col Bilingual EN+MR):</strong><br>
+                        <code>Question, Option_A, Option_B, Correct (A/B), Explanation (Step 1: ...|Step 2: ...|Step 3: ...), Question_MR, Option_A_MR, Option_B_MR, Correct_MR, Explanation_MR</code>
+                        <br><br>
+                        <a href="?action=download_reel_sample" style="font-size: 13px; color: #667eea; font-weight: 700;">⬇️ Download Bilingual Reel Sample CSV</a>
+                    </div>
+                    <div id="csv_hint_qa" style="display:none; font-size: 13px; color: #555; margin-bottom: 10px;">
+                        <strong>⚡ Quick Revision CSV Format (3-col or 6-col Bilingual EN+MR):</strong><br>
+                        <code>Question, Answer, Explanation, Question_MR, Answer_MR, Explanation_MR</code>
+                        <br><br>
+                        <a href="?action=download_qa_sample" style="font-size: 13px; color: #667eea; font-weight: 700;">⬇️ Download Bilingual Quick Revision Sample CSV</a>
+                    </div>
                     <input type="file" name="csv_file" accept=".csv" style="background: white;">
-                    <br><br>
-                    <a href="sample_quick_revision.csv" download style="font-size: 13px; color: #667eea; font-weight: 600;">⬇️ Download Sample CSV</a>
                 </div>
 
-                <div class="qa-container">
-                    <h3>⚡ Option 2: Manual Key Points (Q&A)</h3>
+                <div id="manual_reel_section" class="qa-container">
+                    <h3>🎬 Option 2: Manual Reel Cards (2 Options + Step-by-Step)</h3>
+                    <div id="reel_list">
+                        <div class="reel-row">
+                            <div class="form-grid" style="margin-bottom:8px;">
+                                <textarea name="reel_questions[]" placeholder="English Question (First explain what the question asks, then ask with natural pauses ...)" style="grid-column: span 2; height: 60px;"></textarea>
+                                <input type="text" name="reel_opt_a[]" placeholder="Option A">
+                                <input type="text" name="reel_opt_b[]" placeholder="Option B">
+                                <select name="reel_correct[]"><option value="A">Correct: Option A</option><option value="B">Correct: Option B</option></select>
+                                <textarea name="reel_explanations[]" placeholder="Step 1: ...|Step 2: ...|Step 3: ..." style="grid-column: span 2; height: 60px;"></textarea>
+                            </div>
+                            <div class="form-grid" style="margin-bottom:8px; background:#f5f3ff; padding:8px; border-radius:6px;">
+                                <textarea name="reel_questions_mr[]" placeholder="Marathi Question (Optional - मराठी प्रश्न)" style="grid-column: span 2; height: 50px;"></textarea>
+                                <input type="text" name="reel_opt_a_mr[]" placeholder="Option A (Marathi)">
+                                <input type="text" name="reel_opt_b_mr[]" placeholder="Option B (Marathi)">
+                                <textarea name="reel_explanations_mr[]" placeholder="Marathi Steps: Step 1: ...|Step 2: ...|Step 3: ..." style="grid-column: span 2; height: 50px;"></textarea>
+                            </div>
+                            <button type="button" class="btn-small btn-remove" onclick="this.parentElement.remove()">Remove Reel Card</button>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-small btn-plus" onclick="addReelRow()">+ Add Reel Card</button>
+                </div>
+
+                <div id="manual_qa_section" class="qa-container" style="display:none;">
+                    <h3>⚡ Option 2: Manual Key Points (Q&A + Optional Marathi)</h3>
                     <div id="qa_list">
                         <div class="qa-row">
-                            <input type="text" name="questions[]" placeholder="Question">
-                            <input type="text" name="answers[]" placeholder="Answer">
-                            <textarea name="explanations[]" placeholder="Explanation (Optional)"></textarea>
+                            <input type="text" name="questions[]" placeholder="Question (EN)">
+                            <input type="text" name="answers[]" placeholder="Answer (EN)">
+                            <textarea name="explanations[]" placeholder="Explanation (EN - Optional)"></textarea>
+                            <input type="text" name="questions_mr[]" placeholder="Question (MR - Optional)">
+                            <input type="text" name="answers_mr[]" placeholder="Answer (MR - Optional)">
+                            <textarea name="explanations_mr[]" placeholder="Explanation (MR - Optional)"></textarea>
                             <button type="button" class="btn-small btn-remove" onclick="this.parentElement.remove()">X</button>
                         </div>
                     </div>
@@ -489,12 +804,15 @@ $revisions = $revisions_query->fetchAll();
                     const q = p.q || p.Question || '';
                     const a = p.a || p.Answer || '';
                     const e = p.e || p.Explanation || '';
+                    const optA = p.opt_a || '';
+                    const optB = p.opt_b || '';
+                    const corr = p.correct || '';
                     const itemDiv = document.createElement('div');
                     itemDiv.style.cssText = 'background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:12px;';
                     itemDiv.innerHTML = `
-                        <div style="font-size:11px;font-weight:bold;color:#6366f1;margin-bottom:4px;">POINT ${idx + 1}</div>
+                        <div style="font-size:11px;font-weight:bold;color:#6366f1;margin-bottom:4px;">${optA ? '🎬 REEL CARD' : '⚡ POINT'} ${idx + 1}</div>
                         <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">❓ ${escapeHtml(q)}</div>
-                        <div style="color:#16a34a;font-weight:600;margin-bottom:6px;">✅ ${escapeHtml(a)}</div>
+                        ${optA ? `<div style="font-size:13px;margin-bottom:6px;"><strong>A:</strong> ${escapeHtml(optA)} &nbsp;|&nbsp; <strong>B:</strong> ${escapeHtml(optB)} <span style="color:#16a34a;font-weight:700;">(Correct: ${escapeHtml(corr || 'A')})</span></div>` : `<div style="color:#16a34a;font-weight:600;margin-bottom:6px;">✅ ${escapeHtml(a)}</div>`}
                         ${e ? `<div style="font-size:13px;color:#475569;background:#eef2ff;padding:8px 12px;border-radius:8px;margin-top:6px;">💡 <em>${escapeHtml(e)}</em></div>` : ''}
                     `;
                     body.appendChild(itemDiv);

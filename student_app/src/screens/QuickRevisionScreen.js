@@ -206,7 +206,8 @@ const REEL_THEMES = [
 const QuickRevisionScreen = ({ navigation, route }) => {
     const { theme, isDarkMode } = useTheme();
     const { language = 'mr' } = useLanguage ? useLanguage() : {};
-    const { chapterId, chapterName, revisionData: initialData } = route.params || {};
+    const { chapterId, chapterName, revisionData: initialData, contentLang: initialContentLang } = route.params || {};
+    const [contentLang, setContentLang] = useState(initialContentLang || 'en');
 
     const [loading, setLoading] = useState(!initialData || initialData.length === 0);
     const [revisionData, setRevisionData] = useState([]);
@@ -338,7 +339,7 @@ const QuickRevisionScreen = ({ navigation, route }) => {
                     setLoading(false);
                 }
             }
-            await loadRevision();
+            await loadRevision(false, contentLang);
         };
 
         prepare();
@@ -378,7 +379,7 @@ const QuickRevisionScreen = ({ navigation, route }) => {
         await stopAllTTS();
     };
 
-    const loadRevision = async (force = false) => {
+    const loadRevision = async (force = false, targetLang = contentLang) => {
         if (!chapterId) {
             setError('No chapter selected');
             setLoading(false);
@@ -387,7 +388,7 @@ const QuickRevisionScreen = ({ navigation, route }) => {
         try {
             setLoading(true);
             setError(null);
-            const res = await fetchQuickRevision(chapterId, force);
+            const res = await fetchQuickRevision(chapterId, force, targetLang);
 
             let rawPoints = null;
             if (res && res.status === 'success') {
@@ -748,6 +749,29 @@ const QuickRevisionScreen = ({ navigation, route }) => {
                         </View>
 
                         <View style={styles.topControlsRow}>
+                            <TouchableOpacity
+                                onPress={async () => {
+                                    const nextLang = contentLang === 'mr' ? 'en' : 'mr';
+                                    setContentLang(nextLang);
+                                    activePlayTokenRef.current++;
+                                    clearAllTimers();
+                                    await stopAllTTS();
+                                    await loadRevision(false, nextLang);
+                                }}
+                                style={[
+                                    styles.speedChip,
+                                    {
+                                        backgroundColor: contentLang === 'mr' ? 'rgba(124, 58, 237, 0.35)' : 'rgba(255,255,255,0.12)',
+                                        borderWidth: 1,
+                                        borderColor: contentLang === 'mr' ? '#a78bfa' : 'rgba(255,255,255,0.2)',
+                                    }
+                                ]}
+                            >
+                                <Text style={styles.speedChipText}>
+                                    {contentLang === 'mr' ? 'मराठी' : 'EN'}
+                                </Text>
+                            </TouchableOpacity>
+
                             <TouchableOpacity onPress={toggleSpeed} style={styles.speedChip}>
                                 <Text style={styles.speedChipText}>{speechSpeed.toFixed(2)}x</Text>
                             </TouchableOpacity>

@@ -1309,7 +1309,8 @@ const ChapterContentScreen = ({ navigation, route }) => {
                                 onPress={() => navigation.navigate('QuickRevision', {
                                     chapterId: chapter.chapter_id,
                                     chapterName: chapter.chapter_name,
-                                    revisionData: revisionDataItems
+                                    revisionData: revisionDataItems,
+                                    contentLang
                                 })}
                                 style={{
                                     borderRadius: 20,
@@ -1408,7 +1409,8 @@ const ChapterContentScreen = ({ navigation, route }) => {
                                     onPress={() => navigation.navigate('QuickRevision', {
                                         chapterId: chapter.chapter_id,
                                         chapterName: chapter.chapter_name,
-                                        revisionData: revisionDataItems
+                                        revisionData: revisionDataItems,
+                                        contentLang
                                     })}
                                     style={{
                                         flexDirection: 'row',

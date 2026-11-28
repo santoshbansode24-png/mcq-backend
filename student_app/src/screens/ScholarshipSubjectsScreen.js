@@ -32,11 +32,11 @@ import { fetchChapters } from '../api/chapters';
 // ─────────────────────────────────────────────────────────────────────────────
 const COMPETITIVE_CATEGORIES = [
     { id: 'all', title: 'All Exams', icon: 'apps', gradient: ['#6366F1', '#4338CA'], tint: '#EEF2FF' },
-    { id: 'scholarship', title: 'State Scholarship', icon: 'ribbon', gradient: ['#4F46E5', '#3730A3'], tint: '#EEF2FF' },
-    { id: 'navodaya', title: 'Navodaya', icon: 'school', gradient: ['#0284C7', '#0369A1'], tint: '#E0F2FE' },
-    { id: 'sainik', title: 'Sainik School', icon: 'shield-checkmark', gradient: ['#15803D', '#166534'], tint: '#DCFCE7' },
-    { id: 'olympiad', title: 'Olympiad', icon: 'trophy', gradient: ['#D97706', '#B45309'], tint: '#FEF3C7' },
-    { id: 'mts', title: 'MTS / NMMS', icon: 'bulb', gradient: ['#7C3AED', '#6D28D9'], tint: '#F3E8FF' }
+    { id: 'scholarship', title: 'State Scholarship', icon: 'ribbon', gradient: ['#EC4899', '#DB2777'], tint: '#FCE7F3' },
+    { id: 'navodaya', title: 'Navodaya', icon: 'school', gradient: ['#0EA5E9', '#0369A1'], tint: '#E0F2FE' },
+    { id: 'sainik', title: 'Sainik School', icon: 'shield-checkmark', gradient: ['#10B981', '#047857'], tint: '#DCFCE7' },
+    { id: 'olympiad', title: 'Olympiad', icon: 'trophy', gradient: ['#F59E0B', '#D97706'], tint: '#FEF3C7' },
+    { id: 'mts', title: 'MTS / NMMS', icon: 'bulb', gradient: ['#8B5CF6', '#6D28D9'], tint: '#F3E8FF' }
 ];
 
 const SUBJECT_GRADIENTS = [
@@ -124,22 +124,36 @@ const LiveExamCard = React.memo(({ exam, onStart, onShare }) => {
     );
 });
 
-// Clean reusable Grid Tile
+// Colorful Gradient Grid Tile
 const GridTile = ({ title, icon, gradient, badge, onPress }) => (
-    <TouchableOpacity style={styles.gridTile} activeOpacity={0.85} onPress={onPress}>
-        <View style={styles.gridTileTop}>
-            <LinearGradient colors={gradient} style={styles.gridIconBox}>
-                <Ionicons name={icon} size={24} color="white" />
-            </LinearGradient>
-            {badge ? (
-                <View style={styles.gridBadge}>
-                    <Text style={styles.gridBadgeText}>{badge}</Text>
+    <TouchableOpacity
+        style={[styles.gridTileWrapper, { shadowColor: gradient?.[0] || '#4F46E5' }]}
+        activeOpacity={0.85}
+        onPress={onPress}
+    >
+        <LinearGradient
+            colors={gradient || ['#6366F1', '#4F46E5']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.gridTile}
+        >
+            {/* Decorative soft circle for depth */}
+            <View style={styles.gridDecorCircle} />
+
+            <View style={styles.gridTileTop}>
+                <View style={styles.gridIconBox}>
+                    <Ionicons name={icon} size={24} color="#ffffff" />
                 </View>
-            ) : (
-                <Ionicons name="chevron-forward" size={18} color="#cbd5e1" />
-            )}
-        </View>
-        <Text style={styles.gridTileTitle} numberOfLines={2}>{title}</Text>
+                {badge ? (
+                    <View style={styles.gridBadge}>
+                        <Text style={styles.gridBadgeText}>{badge}</Text>
+                    </View>
+                ) : (
+                    <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.85)" />
+                )}
+            </View>
+            <Text style={styles.gridTileTitle} numberOfLines={2}>{title}</Text>
+        </LinearGradient>
     </TouchableOpacity>
 );
 
@@ -1383,30 +1397,52 @@ const styles = StyleSheet.create({
     gridContainer: { padding: 18, paddingBottom: 32 },
     listPadding: { padding: 16, paddingBottom: 32 },
 
-    /* Minimal Attractive Grid Cards */
+    /* Colorful Attractive Grid Cards */
     gridWrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 14 },
     subjectRow: { justifyContent: 'space-between', marginBottom: 14 },
-    gridTile: {
+    gridTileWrapper: {
         width: '47.5%',
-        backgroundColor: '#ffffff',
-        borderRadius: 20,
-        padding: 16,
-        minHeight: 132,
-        justifyContent: 'space-between',
-        borderWidth: 1,
-        borderColor: '#f1f5f9',
-        shadowColor: '#0f172a',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.06,
+        borderRadius: 22,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.25,
         shadowRadius: 12,
-        elevation: 3,
-        marginBottom: 4
+        elevation: 6,
+        marginBottom: 4,
+    },
+    gridTile: {
+        borderRadius: 22,
+        padding: 16,
+        minHeight: 136,
+        justifyContent: 'space-between',
+        overflow: 'hidden',
+        position: 'relative',
+    },
+    gridDecorCircle: {
+        position: 'absolute',
+        right: -22,
+        bottom: -22,
+        width: 88,
+        height: 88,
+        borderRadius: 44,
+        backgroundColor: 'rgba(255,255,255,0.14)',
     },
     gridTileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    gridIconBox: { width: 48, height: 48, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
-    gridBadge: { backgroundColor: '#EEF2FF', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
-    gridBadgeText: { fontSize: 11, fontWeight: 'bold', color: '#4F46E5' },
-    gridTileTitle: { fontSize: 15, fontWeight: '700', color: '#0f172a', marginTop: 14 },
+    gridIconBox: {
+        width: 48,
+        height: 48,
+        borderRadius: 16,
+        backgroundColor: 'rgba(255,255,255,0.22)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    gridBadge: {
+        backgroundColor: 'rgba(255,255,255,0.24)',
+        paddingHorizontal: 9,
+        paddingVertical: 4,
+        borderRadius: 12,
+    },
+    gridBadgeText: { fontSize: 11, fontWeight: '800', color: '#ffffff' },
+    gridTileTitle: { fontSize: 15, fontWeight: '800', color: '#ffffff', marginTop: 14 },
 
     sectionHeader: { fontSize: 15, fontWeight: 'bold', color: '#1e293b', marginBottom: 10 },
     emptyCard: { backgroundColor: 'white', padding: 24, borderRadius: 16, alignItems: 'center', marginVertical: 10 },

@@ -59,7 +59,8 @@ try {
             'option_d' => $row['option_d'],
             'correct_answer' => $row['correct_answer'],
             'explanation' => $row['explanation'],
-            'difficulty' => $row['difficulty']
+            'difficulty' => $row['difficulty'],
+            'has_mr' => !empty($row['question_mr'])
         ];
 
         if ($lang === 'hi') {

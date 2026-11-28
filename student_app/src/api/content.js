@@ -184,3 +184,16 @@ export const fetchQuickRevision = async (chapterId, forceRefresh = false, lang =
         throw error;
     }
 };
+
+export const translateMCQs = async (mcqs) => {
+    try {
+        const response = await axios.post(`${API_URL}/translate_mcqs.php`, {
+            mcqs,
+            target_lang: 'mr'
+        }, { timeout: 25000 });
+        return response.data;
+    } catch (error) {
+        console.error('Translate MCQs Error:', error);
+        return { status: 'error', message: error.message || 'Translation failed' };
+    }
+};

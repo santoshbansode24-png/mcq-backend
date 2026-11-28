@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fetchMCQs, fetchNotes, fetchVideos, recordMCQAttempt, fetchFlashcards, fetchQuickRevision, markSetCompleted } from '../api/content';
+import { fetchMCQs, fetchNotes, fetchVideos, recordMCQAttempt, fetchFlashcards, fetchQuickRevision, markSetCompleted, translateMCQs } from '../api/content';
 import { playGoogleTTS } from '../api/googleTTS';
 import axios from 'axios';
 import { API_URL, BASE_URL } from '../api/config';
@@ -266,7 +266,9 @@ const TabSelector = React.memo(({ activeTab, onTabPress, theme, t }) => {
 const ChapterContentScreen = ({ navigation, route }) => {
     const isFocused = useIsFocused();
     const { theme, isDarkMode } = useTheme();
-    const { t, language, changeLanguage } = useLanguage();
+    const { t } = useLanguage();
+    const [contentLang, setContentLang] = useState('en'); // Content-only language (EN | मराठी), does not alter app UI language
+    const [translatingContent, setTranslatingContent] = useState(false);
     const { chapter, activeTask } = route.params || {}; // activeTask contains timer info
     const [activeTab, setActiveTab] = useState(route.params?.initialTab || 'MCQs'); // Use initialTab if passed
     const [downloading, setDownloading] = useState(false);
@@ -440,12 +442,12 @@ const ChapterContentScreen = ({ navigation, route }) => {
         }
     }, [isFocused, chapter?.chapter_id]); // Only run on mount/chapter change
 
-    // Re-fetch content when active tab or language changes
+    // Re-fetch content when active tab or content language changes
     useEffect(() => {
         if (isFocused && chapter?.chapter_id) {
             loadContent(false, false);
         }
-    }, [activeTab, language]);
+    }, [activeTab, contentLang]);
 
     const preFetchAll = useCallback(async () => {
         if (!chapter?.chapter_id) return;
@@ -466,11 +468,11 @@ const ChapterContentScreen = ({ navigation, route }) => {
     const loadTabInBackground = async (tab) => {
         try {
             let response;
-            if (tab === 'MCQs') response = await fetchMCQs(chapter.chapter_id, false, language);
+            if (tab === 'MCQs') response = await fetchMCQs(chapter.chapter_id, false, contentLang);
             else if (tab === 'Notes') response = await fetchNotes(chapter.chapter_id, false);
             else if (tab === 'Videos') response = await fetchVideos(chapter.chapter_id, false);
-            else if (tab === 'Flashcards') response = await fetchFlashcards(chapter.chapter_id, false, language);
-            else if (tab === 'QuickRevision') response = await fetchQuickRevision(chapter.chapter_id, false, language);
+            else if (tab === 'Flashcards') response = await fetchFlashcards(chapter.chapter_id, false, contentLang);
+            else if (tab === 'QuickRevision') response = await fetchQuickRevision(chapter.chapter_id, false, contentLang);
 
             const responseData = response?.data || (Array.isArray(response) ? response : null);
             if (responseData) {
@@ -494,11 +496,11 @@ const ChapterContentScreen = ({ navigation, route }) => {
         if (!isRefreshing) {
             try {
                 const cacheKeyMap = {
-                    'MCQs': `mcqs_${chapter.chapter_id}_${language}`,
+                    'MCQs': `mcqs_${chapter.chapter_id}_${contentLang}`,
                     'Notes': `notes_${chapter.chapter_id}`,
                     'Videos': `videos_${chapter.chapter_id}`,
-                    'Flashcards': `flashcards_${chapter.chapter_id}_${language}`,
-                    'QuickRevision': `quick_rev_${chapter.chapter_id}_${language}`
+                    'Flashcards': `flashcards_${chapter.chapter_id}_${contentLang}`,
+                    'QuickRevision': `quick_rev_${chapter.chapter_id}_${contentLang}`
                 };
 
                 const cacheKey = cacheKeyMap[currentTab];
@@ -532,15 +534,15 @@ const ChapterContentScreen = ({ navigation, route }) => {
             const force = forceRefresh || hasCache || (getTabSpecificData(currentTab).length === 0);
 
             if (activeTab === 'MCQs') {
-                response = await fetchMCQs(chapter.chapter_id, force, language);
+                response = await fetchMCQs(chapter.chapter_id, force, contentLang);
             } else if (activeTab === 'Notes') {
                 response = await fetchNotes(chapter.chapter_id, force);
             } else if (activeTab === 'Videos') {
                 response = await fetchVideos(chapter.chapter_id, force);
             } else if (activeTab === 'Flashcards') {
-                response = await fetchFlashcards(chapter.chapter_id, force, language);
+                response = await fetchFlashcards(chapter.chapter_id, force, contentLang);
             } else if (activeTab === 'QuickRevision') {
-                response = await fetchQuickRevision(chapter.chapter_id, force, language);
+                response = await fetchQuickRevision(chapter.chapter_id, force, contentLang);
             }
 
             const responseData = response?.data || (Array.isArray(response) ? response : null);
@@ -580,6 +582,18 @@ const ChapterContentScreen = ({ navigation, route }) => {
             }
             setMcqSets(chunks);
             setMcqData(allMcqs);
+
+            // If user is currently inside a quiz and toggled EN | मराठी, update active quizQuestions in-place
+            if (quizModeRef.current && quizQuestions.length > 0 && allMcqs.length > 0) {
+                const byId = new Map(allMcqs.map(m => [String(m.mcq_id), m]));
+                const updatedQuiz = quizQuestions.map(q => byId.get(String(q.mcq_id)) || q);
+                setQuizQuestions(updatedQuiz);
+
+                if (contentLang === 'mr' && updatedQuiz.some(q => !q.has_mr)) {
+                    ensureMarathiQuizQuestions(updatedQuiz, allMcqs);
+                }
+            }
+
             if (isFresh) loadSetStatus('mcq');
         } else if (actingTab === 'Flashcards') {
             const allCards = Array.isArray(responseData) ? responseData : [];
@@ -674,6 +688,39 @@ const ChapterContentScreen = ({ navigation, route }) => {
         return shuffled;
     };
 
+    const ensureMarathiQuizQuestions = async (questionsList, currentAllMcqs = null) => {
+        const missing = questionsList.filter(q => !q.has_mr);
+        if (missing.length === 0) return;
+
+        setTranslatingContent(true);
+        try {
+            const res = await translateMCQs(missing);
+            if (res?.status === 'success' && Array.isArray(res.data)) {
+                const translatedById = new Map(res.data.map(m => [String(m.mcq_id), m]));
+
+                setQuizQuestions(prev => prev.map(q => translatedById.get(String(q.mcq_id)) || q));
+
+                const sourceAll = currentAllMcqs || mcqData;
+                if (Array.isArray(sourceAll) && sourceAll.length > 0) {
+                    const updatedAll = sourceAll.map(m => translatedById.get(String(m.mcq_id)) || m);
+                    const chunks = [];
+                    for (let i = 0; i < updatedAll.length; i += 10) {
+                        chunks.push(updatedAll.slice(i, i + 10));
+                    }
+                    setMcqData(updatedAll);
+                    setMcqSets(chunks);
+                    if (chapter?.chapter_id) {
+                        await dataCache.set(`mcqs_${chapter.chapter_id}_mr`, { status: 'success', data: updatedAll }, 'mcqs');
+                    }
+                }
+            }
+        } catch (err) {
+            console.log('[Translate] On-demand Marathi translation failed:', err);
+        } finally {
+            setTranslatingContent(false);
+        }
+    };
+
     const startQuiz = (setIndex) => {
         if (!mcqSets[setIndex]) return;
 
@@ -688,6 +735,10 @@ const ChapterContentScreen = ({ navigation, route }) => {
         setQuizMode(true);
         setUserAnswers({});
         resetQuestionState();
+
+        if (contentLang === 'mr' && shuffledQuestions.some(q => !q.has_mr)) {
+            ensureMarathiQuizQuestions(shuffledQuestions);
+        }
     };
 
     const resetQuestionState = () => {
@@ -832,7 +883,7 @@ const ChapterContentScreen = ({ navigation, route }) => {
             await stopTTS();
             setPlayingIndex(index);
 
-            const voiceLang = language === 'mr' ? 'mr-IN' : (language === 'hi' ? 'hi-IN' : 'en-IN');
+            const voiceLang = contentLang === 'mr' ? 'mr-IN' : 'en-IN';
             const newSound = await playGoogleTTS(textToSpeak, voiceLang);
 
             if (newSound) {
@@ -895,6 +946,25 @@ const ChapterContentScreen = ({ navigation, route }) => {
                         <Text style={styles.progressText}>Set {currentSetIndex + 1} • Q{currentQuestionIndex + 1}/{quizQuestions.length}</Text>
                         <Text style={styles.scoreText}>Score: {score}</Text>
                     </View>
+
+                    {translatingContent && (
+                        <View style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            backgroundColor: isDarkMode ? '#1e1b4b' : '#ede9fe',
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                            borderRadius: 10,
+                            marginBottom: 12,
+                            borderWidth: 1,
+                            borderColor: '#c4b5fd'
+                        }}>
+                            <ActivityIndicator size="small" color="#7c3aed" style={{ marginRight: 8 }} />
+                            <Text style={{ fontSize: 12, fontWeight: '600', color: isDarkMode ? '#ddd6fe' : '#5b21b6' }}>
+                                मराठीत भाषांतर होत आहे... (Translating to Marathi...)
+                            </Text>
+                        </View>
+                    )}
 
                     <View style={styles.questionCardContainer}>
                         <LinearGradient
@@ -1186,7 +1256,8 @@ const ChapterContentScreen = ({ navigation, route }) => {
                                             flashcardsData: shuffledCards,
                                             setLabel: `Set ${index + 1}`,
                                             setIndex: index,
-                                            activeTask: activeTask // Add timer context
+                                            activeTask: activeTask, // Add timer context
+                                            contentLang
                                         });
                                     }}
                                     activeOpacity={0.8}
@@ -1429,7 +1500,8 @@ const ChapterContentScreen = ({ navigation, route }) => {
                     </View>
 
                     <TouchableOpacity
-                        onPress={() => changeLanguage(language === 'mr' ? 'en' : 'mr')}
+                        onPress={() => setContentLang(prev => prev === 'mr' ? 'en' : 'mr')}
+                        disabled={translatingContent}
                         style={{
                             flexDirection: 'row',
                             alignItems: 'center',
@@ -1438,13 +1510,17 @@ const ChapterContentScreen = ({ navigation, route }) => {
                             paddingVertical: 6,
                             borderRadius: 16,
                             borderWidth: 1,
-                            borderColor: language === 'mr' ? '#7c3aed' : (isDarkMode ? '#334155' : '#c4b5fd'),
+                            borderColor: contentLang === 'mr' ? '#7c3aed' : (isDarkMode ? '#334155' : '#c4b5fd'),
                             marginRight: 8,
+                            opacity: translatingContent ? 0.7 : 1,
                         }}
                     >
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: language === 'en' ? '#7c3aed' : theme.textSecondary }}>EN</Text>
+                        {translatingContent && (
+                            <ActivityIndicator size="small" color="#7c3aed" style={{ marginRight: 4 }} />
+                        )}
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: contentLang === 'en' ? '#7c3aed' : theme.textSecondary }}>EN</Text>
                         <Text style={{ fontSize: 12, color: theme.textSecondary, marginHorizontal: 4 }}>|</Text>
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: language === 'mr' ? '#7c3aed' : theme.textSecondary }}>मराठी</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: contentLang === 'mr' ? '#7c3aed' : theme.textSecondary }}>मराठी</Text>
                     </TouchableOpacity>
 
                     <StudyTimer initialSeconds={taskTimer} isActive={isTaskActive} onFinish={finishTask} />

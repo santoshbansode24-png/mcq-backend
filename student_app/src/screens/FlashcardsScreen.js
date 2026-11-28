@@ -75,9 +75,8 @@ const FlashcardsScreen = ({ navigation, route }) => {
     const themeContext = useTheme();
     const theme = themeContext?.theme || { primary: '#4f46e5', text: '#000', textSecondary: '#666' };
     const isDarkMode = themeContext?.isDarkMode || false;
-    const { language, changeLanguage } = useLanguage();
-
-    const { chapterId, chapterName, flashcardsData, setLabel, setIndex } = route.params || {}; // Get setIndex
+    const { chapterId, chapterName, flashcardsData, setLabel, setIndex, contentLang: initialContentLang } = route.params || {}; // Get setIndex
+    const [contentLang, setContentLang] = useState(initialContentLang || 'en');
 
     const [loading, setLoading] = useState(true);
     const [cards, setCards] = useState([]);
@@ -191,12 +190,12 @@ const FlashcardsScreen = ({ navigation, route }) => {
             setLoading(false);
             setError("No Chapter Selected");
         }
-    }, [chapterId, flashcardsData, language]);
+    }, [chapterId, flashcardsData, contentLang]);
 
     const loadCards = async (forceRefresh = false) => {
         if (!forceRefresh) {
             // 1. Try cache first (language-scoped)
-            const cacheKey = `flashcards_${chapterId}_${language}`;
+            const cacheKey = `flashcards_${chapterId}_${contentLang}`;
             try {
                 const cachedData = await AsyncStorage.getItem(`@cache_${cacheKey}`);
                 if (cachedData) {
@@ -219,7 +218,7 @@ const FlashcardsScreen = ({ navigation, route }) => {
         if (!cards || cards.length === 0) setLoading(true);
         setError(null);
         try {
-            const response = await fetchFlashcards(chapterId, forceRefresh, language);
+            const response = await fetchFlashcards(chapterId, forceRefresh, contentLang);
 
             if (response && (response.status === 'success' || Array.isArray(response))) {
                 const data = Array.isArray(response) ? response : (response.data || []);
@@ -449,7 +448,7 @@ const FlashcardsScreen = ({ navigation, route }) => {
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                     <TouchableOpacity
-                        onPress={() => changeLanguage(language === 'mr' ? 'en' : 'mr')}
+                        onPress={() => setContentLang(prev => prev === 'mr' ? 'en' : 'mr')}
                         style={{
                             flexDirection: 'row',
                             alignItems: 'center',
@@ -458,12 +457,12 @@ const FlashcardsScreen = ({ navigation, route }) => {
                             paddingVertical: 5,
                             borderRadius: 16,
                             borderWidth: 1,
-                            borderColor: language === 'mr' ? '#7c3aed' : (isDarkMode ? '#334155' : '#c4b5fd'),
+                            borderColor: contentLang === 'mr' ? '#7c3aed' : (isDarkMode ? '#334155' : '#c4b5fd'),
                         }}
                     >
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: language === 'en' ? '#7c3aed' : theme.textSecondary }}>EN</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: contentLang === 'en' ? '#7c3aed' : theme.textSecondary }}>EN</Text>
                         <Text style={{ fontSize: 12, color: theme.textSecondary, marginHorizontal: 4 }}>|</Text>
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: language === 'mr' ? '#7c3aed' : theme.textSecondary }}>मराठी</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: contentLang === 'mr' ? '#7c3aed' : theme.textSecondary }}>मराठी</Text>
                     </TouchableOpacity>
 
                     <StudyTimer initialSeconds={taskTimer} isActive={isTaskActive} onFinish={finishTask} />

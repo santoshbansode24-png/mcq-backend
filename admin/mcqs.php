@@ -113,9 +113,9 @@ if (isset($_GET['action']) && $_GET['action'] == 'download_sample') {
     header('Content-Disposition: attachment; filename="mcq_sample.csv"');
     $output = fopen('php://output', 'w');
     fputs($output, "\xEF\xBB\xBF"); // Add BOM for Excel
-    fputcsv($output, ['Question', 'Option A', 'Option B', 'Option C', 'Option D', 'Correct Answer (a/b/c/d)', 'Explanation', 'Difficulty (easy/medium/hard)']);
-    fputcsv($output, ['What is 2+2?', '3', '4', '5', '6', 'b', '2 plus 2 equals 4', 'easy']);
-    fputcsv($output, ['Identify this shape (example context)', 'Circle', 'Square', 'Triangle', 'Rectangle', 'c', 'It has 3 sides', 'medium']);
+    fputcsv($output, ['Question', 'Option A', 'Option B', 'Option C', 'Option D', 'Correct Answer (a/b/c/d)', 'Explanation', 'Difficulty (easy/medium/hard)', 'Question (Marathi - Optional)', 'Option A (Marathi)', 'Option B (Marathi)', 'Option C (Marathi)', 'Option D (Marathi)', 'Explanation (Marathi)']);
+    fputcsv($output, ['What is 2+2?', '3', '4', '5', '6', 'b', '2 plus 2 equals 4', 'easy', '2+2 किती होतात?', '3', '4', '5', '6', '2 अधिक 2 बरोबर 4 होतात']);
+    fputcsv($output, ['Identify this shape (example context)', 'Circle', 'Square', 'Triangle', 'Rectangle', 'c', 'It has 3 sides', 'medium', '', '', '', '', '', '']);
     fclose($output);
     exit();
 }
@@ -203,10 +203,16 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
     $explanation = sanitizeInput($_POST['explanation']);
     $difficulty = $_POST['difficulty'];
     $medium = isset($_POST['medium']) ? $_POST['medium'] : 'english';
+    $question_mr = sanitizeInput($_POST['question_mr'] ?? '');
+    $opt_a_mr = sanitizeInput($_POST['option_a_mr'] ?? '');
+    $opt_b_mr = sanitizeInput($_POST['option_b_mr'] ?? '');
+    $opt_c_mr = sanitizeInput($_POST['option_c_mr'] ?? '');
+    $opt_d_mr = sanitizeInput($_POST['option_d_mr'] ?? '');
+    $explanation_mr = sanitizeInput($_POST['explanation_mr'] ?? '');
     
     try {
-        $stmt = $pdo->prepare("INSERT INTO mcqs (chapter_id, question, option_a, option_b, option_c, option_d, correct_answer, explanation, difficulty, medium) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$chapter_id, $question, $opt_a, $opt_b, $opt_c, $opt_d, $correct, $explanation, $difficulty, $medium]);
+        $stmt = $pdo->prepare("INSERT INTO mcqs (chapter_id, question, option_a, option_b, option_c, option_d, correct_answer, explanation, difficulty, medium, question_mr, option_a_mr, option_b_mr, option_c_mr, option_d_mr, explanation_mr) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$chapter_id, $question, $opt_a, $opt_b, $opt_c, $opt_d, $correct, $explanation, $difficulty, $medium, $question_mr, $opt_a_mr, $opt_b_mr, $opt_c_mr, $opt_d_mr, $explanation_mr]);
         $message = "MCQ added successfully!";
         $messageType = "success";
     } catch (PDOException $e) {
@@ -232,7 +238,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
         // Get medium from form
         $medium = isset($_POST['medium']) ? $_POST['medium'] : 'english';
         
-        $stmt = $pdo->prepare("INSERT INTO mcqs (chapter_id, question, option_a, option_b, option_c, option_d, correct_answer, explanation, difficulty, medium) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt = $pdo->prepare("INSERT INTO mcqs (chapter_id, question, option_a, option_b, option_c, option_d, correct_answer, explanation, difficulty, medium, question_mr, option_a_mr, option_b_mr, option_c_mr, option_d_mr, explanation_mr) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
         
         $row_num = 1;
         $first_error = "";
@@ -277,6 +283,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
             $diff_input = isset($data[7]) ? strtolower(trim(convertUtf8($data[7]))) : '';
             $difficulty = empty($diff_input) ? 'medium' : $diff_input;
             if (!in_array($difficulty, ['easy', 'medium', 'hard'])) { $difficulty = 'medium'; }
+
+            // Optional Marathi Translation columns (indices 8..13)
+            $question_mr = isset($data[8]) ? sanitizeInput(convertUtf8($data[8])) : '';
+            $opt_a_mr = isset($data[9]) ? sanitizeInput(convertUtf8($data[9])) : '';
+            $opt_b_mr = isset($data[10]) ? sanitizeInput(convertUtf8($data[10])) : '';
+            $opt_c_mr = isset($data[11]) ? sanitizeInput(convertUtf8($data[11])) : '';
+            $opt_d_mr = isset($data[12]) ? sanitizeInput(convertUtf8($data[12])) : '';
+            $explanation_mr = isset($data[13]) ? sanitizeInput(convertUtf8($data[13])) : '';
             
             // Validate correct answer format
             if (!in_array($correct, ['a', 'b', 'c', 'd'])) { 
@@ -285,7 +299,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
             }
             
             try {
-                $stmt->execute([$chapter_id, $question, $opt_a, $opt_b, $opt_c, $opt_d, $correct, $explanation, $difficulty, $medium]);
+                $stmt->execute([$chapter_id, $question, $opt_a, $opt_b, $opt_c, $opt_d, $correct, $explanation, $difficulty, $medium, $question_mr, $opt_a_mr, $opt_b_mr, $opt_c_mr, $opt_d_mr, $explanation_mr]);
                 $count++;
             } catch (Exception $e) {
                 if ($errors == 0) { $first_error = "Row $row_num DB Error: " . $e->getMessage(); }
@@ -935,6 +949,18 @@ $mcqs = $mcqs_query->fetchAll();
                         </select>
                         
                         <textarea name="explanation" placeholder="Explanation (Optional)" style="grid-column: span 2;"></textarea>
+
+                        <div style="grid-column: span 2; margin-top: 8px; padding: 12px; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px;">
+                            <div style="font-weight: 700; color: #5b21b6; margin-bottom: 8px;">🇮🇳 Marathi Translation (Optional — मराठी अनुवाद)</div>
+                            <div class="form-grid" style="margin-bottom: 0;">
+                                <textarea name="question_mr" placeholder="Marathi Question (प्रश्न - पर्यायी)" style="grid-column: span 2; height: 70px;"></textarea>
+                                <input type="text" name="option_a_mr" placeholder="Option A (Marathi)">
+                                <input type="text" name="option_b_mr" placeholder="Option B (Marathi)">
+                                <input type="text" name="option_c_mr" placeholder="Option C (Marathi)">
+                                <input type="text" name="option_d_mr" placeholder="Option D (Marathi)">
+                                <textarea name="explanation_mr" placeholder="Explanation in Marathi (स्पष्टीकरण - पर्यायी)" style="grid-column: span 2;"></textarea>
+                            </div>
+                        </div>
                     </div>
                     <button type="submit" class="btn-add">Add MCQ</button>
                 </form>
@@ -944,7 +970,7 @@ $mcqs = $mcqs_query->fetchAll();
             <div id="bulk-content" class="tab-content">
                 <div style="margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
                     <h3>📝 Instructions</h3>
-                    <p style="margin: 10px 0; color: #666;">1. Download the sample CSV file.<br>2. Fill in your questions (keep the header row).<br>3. Select the Class, Subject, and Chapter below.<br>4. Upload the file.</p>
+                    <p style="margin: 10px 0; color: #666;">1. Download the sample CSV file.<br>2. Fill in your questions (keep the header row). Optional columns 9–14 can contain Marathi translations (<code>question_mr</code>, <code>option_a_mr..d_mr</code>, <code>explanation_mr</code>).<br>3. Select the Class, Subject, and Chapter below.<br>4. Upload the file.</p>
                     <a href="?action=download_sample" class="btn-download">⬇️ Download Sample CSV</a>
                 </div>
 

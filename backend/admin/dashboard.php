@@ -4,6 +4,7 @@
  * Veeru
  */
 session_start();
+header('Content-Type: text/html; charset=UTF-8');
 
 // Check if admin is logged in
 if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
@@ -56,9 +57,9 @@ if (isset($_GET['setup_scholarship'])) {
             ON DUPLICATE KEY UPDATE subject_name = subject_name
         ");
         
-        $setupMessage = '<div class="alert">âœ… Scholarship & Olympiad classes and subjects created successfully!</div>';
+        $setupMessage = '<div class="alert">✅ Scholarship & Olympiad classes and subjects created successfully!</div>';
     } catch (Exception $e) {
-        $setupMessage = '<div class="alert" style="background: #fee2e2; color: #991b1b; border-color: #fecaca;">âŒ Error: ' . $e->getMessage() . '</div>';
+        $setupMessage = '<div class="alert" style="background: #fee2e2; color: #991b1b; border-color: #fecaca;">❌ Error: ' . $e->getMessage() . '</div>';
     }
 }
 
@@ -158,19 +159,21 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard - Veeru</title>
     <!-- Premium Admin CSS -->
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="admin_theme.css?v=<?php echo time(); ?>">
 </head>
 <body>
     <!-- Header -->
     <div class="header glass">
-        <h1>ðŸŽ“ Veeru Admin</h1>
+        <h1>🎓 Veeru Admin</h1>
         
         <!-- Centered Switch Button -->
         <div class="center-actions">
             <a href="select_board.php" class="btn-switch-board">
-                ðŸ” Switch Board
+                🔁 Switch Board
             </a>
             <span>Running: <?php echo htmlspecialchars($board_name); ?></span>
         </div>
@@ -200,23 +203,48 @@ try {
                 <li><a href="users.php"><i class="fa-solid fa-users"></i> Students</a></li>
             <?php else: ?>
                 <li><a href="dashboard.php" class="active"><i class="fa-solid fa-house"></i> Dashboard</a></li>
-                <li><a href="scholarship_hub.php" style="color:#8E2DE2; font-weight:700;"><i class="fa-solid fa-wand-magic-sparkles"></i> Scholarship Studio (AI)</a></li>
+                <li><a href="veeru_tutor.php" style="color:#4f46e5; font-weight:700;"><i class="fa-solid fa-microphone"></i> Veeru AI Tutor</a></li>
+                <li><a href="scholarship_hub.php" style="color:#8E2DE2; font-weight:700;"><i class="fa-solid fa-wand-magic-sparkles"></i> Scholarship AI</a></li>
                 <li><a href="scholarship_exams.php" style="color:#d63031; font-weight:700;"><i class="fa-solid fa-trophy"></i> Live Exams</a></li>
-                <li><a href="users.php"><i class="fa-solid fa-users"></i> Users</a></li>
-                <li><a href="teachers.php"><i class="fa-solid fa-chalkboard-user"></i> Teachers</a></li>
-                <li><a href="classes.php"><i class="fa-solid fa-layer-group"></i> Classes</a></li>
-                <li><a href="subjects.php"><i class="fa-solid fa-book"></i> Subjects</a></li>
-                <li><a href="chapters.php"><i class="fa-solid fa-file-lines"></i> Chapters</a></li>
-                <li><a href="mcqs.php"><i class="fa-solid fa-list-check"></i> MCQs</a></li>
-                <li><a href="videos.php"><i class="fa-solid fa-video"></i> Videos</a></li>
-                <li><a href="notes.php"><i class="fa-solid fa-note-sticky"></i> Notes</a></li>
-                <li><a href="flashcards.php"><i class="fa-solid fa-bolt"></i> Flashcards</a></li>
-                <li><a href="quick_revision.php"><i class="fa-solid fa-clock-rotate-left"></i> Quick Revision</a></li>
-                <li><a href="data_verification.php"><i class="fa-solid fa-shield-halved"></i> Verify Data</a></li>
-                <li><a href="content_manager.php"><i class="fa-solid fa-database"></i> Content Manager</a></li>
-                <li><a href="audit_center.php"><i class="fa-solid fa-clipboard-check"></i> Audit Center</a></li>
-                <li><a href="ai_settings.php"><i class="fa-solid fa-robot"></i> AI Settings</a></li>
-                <li><a href="../api/ai_billing_audit.php" target="_blank"><i class="fa-solid fa-receipt"></i> AI Billing</a></li>
+
+                <li class="nav-dropdown">
+                    <a href="chapters.php"><i class="fa-solid fa-book"></i> Academic <i class="fa-solid fa-chevron-down" style="font-size:10px;"></i></a>
+                    <div class="nav-dropdown-menu">
+                        <a href="classes.php"><i class="fa-solid fa-layer-group"></i> Classes</a>
+                        <a href="subjects.php"><i class="fa-solid fa-book"></i> Subjects</a>
+                        <a href="chapters.php"><i class="fa-solid fa-file-lines"></i> Chapters</a>
+                    </div>
+                </li>
+
+                <li class="nav-dropdown">
+                    <a href="mcqs.php"><i class="fa-solid fa-folder-open"></i> Content <i class="fa-solid fa-chevron-down" style="font-size:10px;"></i></a>
+                    <div class="nav-dropdown-menu">
+                        <a href="mcqs.php"><i class="fa-solid fa-list-check"></i> MCQs</a>
+                        <a href="videos.php"><i class="fa-solid fa-video"></i> Videos</a>
+                        <a href="notes.php"><i class="fa-solid fa-note-sticky"></i> Notes</a>
+                        <a href="flashcards.php"><i class="fa-solid fa-bolt"></i> Flashcards</a>
+                        <a href="quick_revision.php"><i class="fa-solid fa-clock-rotate-left"></i> Quick Revision</a>
+                    </div>
+                </li>
+
+                <li class="nav-dropdown">
+                    <a href="users.php"><i class="fa-solid fa-users"></i> People <i class="fa-solid fa-chevron-down" style="font-size:10px;"></i></a>
+                    <div class="nav-dropdown-menu">
+                        <a href="users.php"><i class="fa-solid fa-users"></i> Students / Users</a>
+                        <a href="teachers.php"><i class="fa-solid fa-chalkboard-user"></i> Teachers</a>
+                    </div>
+                </li>
+
+                <li class="nav-dropdown">
+                    <a href="ai_settings.php"><i class="fa-solid fa-gear"></i> Tools <i class="fa-solid fa-chevron-down" style="font-size:10px;"></i></a>
+                    <div class="nav-dropdown-menu">
+                        <a href="ai_settings.php"><i class="fa-solid fa-robot"></i> AI Settings</a>
+                        <a href="data_verification.php"><i class="fa-solid fa-shield-halved"></i> Verify Data</a>
+                        <a href="content_manager.php"><i class="fa-solid fa-database"></i> Content Manager</a>
+                        <a href="audit_center.php"><i class="fa-solid fa-clipboard-check"></i> Audit Center</a>
+                        <a href="../api/ai_billing_audit.php" target="_blank"><i class="fa-solid fa-receipt"></i> AI Billing</a>
+                    </div>
+                </li>
             <?php endif; ?>
         </ul>
     </nav>

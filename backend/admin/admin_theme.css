@@ -3,8 +3,6 @@
  * Features: High Performance, Flat Design, Professional Layout
  */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-
 :root {
     /* Primary Palette - Professional Blue/Gray */
     --primary: #2563eb;
@@ -37,7 +35,7 @@
 }
 
 body {
-    font-family: 'Inter', sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Devanagari', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
     background: var(--bg-body);
     color: var(--text-main);
     line-height: 1.5;
@@ -147,13 +145,50 @@ body {
     background: var(--bg-header);
     padding: 10px 40px;
     border-bottom: 1px solid var(--border);
-    overflow-x: auto;
+    overflow: visible;
+    position: relative;
+    z-index: 50;
 }
 
 .nav ul {
     display: flex;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
     list-style: none;
+    align-items: center;
+}
+
+.nav-dropdown {
+    position: relative;
+}
+
+.nav-dropdown-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-width: 195px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+    padding: 6px;
+    z-index: 100;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.nav-dropdown:hover .nav-dropdown-menu,
+.nav-dropdown:focus-within .nav-dropdown-menu {
+    display: flex;
+}
+
+.nav-dropdown-menu a {
+    padding: 8px 12px !important;
+    font-size: 13px !important;
+    border-radius: 7px !important;
+    width: 100%;
+    white-space: nowrap;
 }
 
 .nav li a {

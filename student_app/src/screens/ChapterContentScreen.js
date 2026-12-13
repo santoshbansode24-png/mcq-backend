@@ -1530,6 +1530,45 @@ const ChapterContentScreen = ({ navigation, route }) => {
 
                 <TabSelector activeTab={activeTab} onTabPress={setActiveTab} theme={theme} t={t} />
 
+                {/* Veeru AI Voice Tutor Banner */}
+                <View style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginHorizontal: 14,
+                    marginTop: 8,
+                    marginBottom: 4,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    borderRadius: 14,
+                    backgroundColor: isDarkMode ? '#1e1b4b' : '#eef2ff',
+                    borderWidth: 1,
+                    borderColor: isDarkMode ? '#4338ca' : '#c7d2fe',
+                }}>
+                    <View style={{ flex: 1, marginRight: 8 }}>
+                        <Text style={{ fontSize: 13, fontWeight: '800', color: isDarkMode ? '#e0e7ff' : '#312e81' }}>
+                            🎙️ Veeru AI Voice Tutor
+                        </Text>
+                        <Text style={{ fontSize: 11, color: isDarkMode ? '#a5b4fc' : '#4338ca' }} numberOfLines={1}>
+                            Interactive step-by-step audio + live doubts
+                        </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                        <TouchableOpacity
+                            onPress={() => navigation.navigate('VeeruTutor', { chapter, initialMode: 'FULL' })}
+                            style={{ backgroundColor: '#4f46e5', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 }}
+                        >
+                            <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>▶ Full</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            onPress={() => navigation.navigate('VeeruTutor', { chapter, initialMode: 'SHORT_RECALL' })}
+                            style={{ backgroundColor: '#f59e0b', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 }}
+                        >
+                            <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>⚡ Recall</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+
                 {/* Main Content Area */}
                 {renderContent()}
 

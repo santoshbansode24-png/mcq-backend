@@ -250,6 +250,21 @@ const ChaptersScreen = ({ navigation, route, user }) => {
                     )}
                 </View>
 
+                <TouchableOpacity
+                    onPress={() => navigation.navigate('VeeruTutor', { chapter: item, user, initialMode: 'FULL' })}
+                    style={{
+                        backgroundColor: isDarkMode ? '#312e81' : '#eef2ff',
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 14,
+                        marginRight: 8,
+                    }}
+                >
+                    <Text style={{ color: isDarkMode ? '#c7d2fe' : '#4f46e5', fontSize: 11, fontWeight: '800' }}>
+                        🎙️ Veeru
+                    </Text>
+                </TouchableOpacity>
+
                 <Text style={[styles.chevron, { color: theme.textSecondary }]}>›</Text>
             </TouchableOpacity>
         );

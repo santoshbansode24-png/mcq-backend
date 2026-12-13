@@ -217,6 +217,7 @@ export default function App() {
               <Stack.Screen name="Subscription" component={SubscriptionScreen} />
               <Stack.Screen name="LiveClass" component={LiveClassScreen} />
               <Stack.Screen name="ChapterContent" component={require('./src/screens/ChapterContentScreen').default} />
+              <Stack.Screen name="VeeruTutor" component={require('./src/screens/VeeruTutorScreen').default} />
               <Stack.Screen name="Chat" component={ChatScreen} />
 
             </Stack.Navigator>

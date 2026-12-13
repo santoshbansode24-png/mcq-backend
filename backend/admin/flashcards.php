@@ -339,16 +339,10 @@ $flashcards = $flashcards_query->fetchAll();
 
             <!-- Bulk Upload Form -->
             <div id="bulk-content" class="tab-content active">
-                <div style="margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
-                    <h3>📝 Instructions</h3>
-                    <p style="margin: 10px 0; color: #666;">1. Download the sample CSV file.<br>2. Fill in the columns: Question_Front, Answer_Back.<br>3. Select Class, Subject, and Chapter.<br>4. Upload the file.</p>
-                    <a href="?action=download_sample" class="btn-download">⬇️ Download Sample CSV</a>
-                </div>
-
                 <form method="POST" enctype="multipart/form-data">
                     <input type="hidden" name="action" value="bulk_upload">
-                    <div class="form-grid">
-                        <select id="bulk_class_select" onchange="filterSubjects('bulk_')" required style="grid-column: span 2;">
+                    <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: center;">
+                        <select id="bulk_class_select" onchange="filterSubjects('bulk_')" required>
                             <option value="">Select Class</option>
                             <?php foreach($classes as $class): ?>
                                 <option value="<?php echo $class['class_id']; ?>">
@@ -365,12 +359,12 @@ $flashcards = $flashcards_query->fetchAll();
                             <option value="">Select Chapter</option>
                         </select>
 
-                        <div style="grid-column: span 2;">
-                            <label style="display: block; margin-bottom: 5px; font-weight: 600;">Upload CSV File:</label>
-                            <input type="file" name="csv_file" accept=".csv" required style="padding: 10px; background: white;">
-                        </div>
+                        <input type="file" name="csv_file" accept=".csv" required style="padding: 9px; background: white;">
                     </div>
-                    <button type="submit" class="btn-add">Upload Flashcards</button>
+                    <div style="display: flex; align-items: center; gap: 14px; margin-top: 12px; flex-wrap: wrap;">
+                        <button type="submit" class="btn-add" style="background:#4f46e5; border-radius:10px; padding:10px 22px; font-weight:700;">Upload CSV</button>
+                        <a href="?action=download_sample" style="font-size:13px; color:#4f46e5; font-weight:600; text-decoration:none;">⬇️ Download Sample CSV (Question_Front, Answer_Back)</a>
+                    </div>
                 </form>
             </div>
         </div>

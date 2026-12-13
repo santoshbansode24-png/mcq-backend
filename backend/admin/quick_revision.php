@@ -254,63 +254,33 @@ $revisions = $revisions_query->fetchAll();
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="admin_theme.css?v=<?php echo time(); ?>">
     <style>
-        .container { max-width: 1200px; margin: 30px auto; padding: 0 40px; }
-        .rev-tabs { display: flex; gap: 12px; margin-bottom: 22px; }
-        .rev-tab-btn { padding: 12px 22px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; font-size: 14px; font-weight: 700; color: #475569; cursor: pointer; transition: all 0.2s; }
-        .rev-tab-btn.active { background: #4f46e5; color: #fff; border-color: #4f46e5; box-shadow: 0 4px 12px rgba(79,70,229,0.25); }
+        .container { max-width: 1200px; margin: 28px auto; padding: 0 36px; }
+        .rev-tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .rev-tab-btn { padding: 10px 20px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; font-size: 14px; font-weight: 600; color: #475569; cursor: pointer; transition: all 0.2s; }
+        .rev-tab-btn.active { background: #eef2ff; color: #4f46e5; border-color: #c7d2fe; font-weight: 700; }
         
-        .card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 30px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #eee; }
-        th { color: #666; font-weight: 600; background: #f9f9f9; }
-        .btn-delete { color: #ff4444; text-decoration: none; font-weight: 500; }
+        .card { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 2px 10px rgba(15,23,42,0.04); border: 1px solid #e2e8f0; margin-bottom: 24px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+        th, td { padding: 14px; text-align: left; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+        th { color: #64748b; font-weight: 600; background: #f8fafc; font-size: 12px; text-transform: uppercase; }
+        .btn-delete { color: #ef4444; text-decoration: none; font-weight: 600; }
         
-        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px; }
-        input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; }
-        .btn-add { background: #667eea; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
-        .alert { background: #d4edda; color: #155724; padding: 10px; border-radius: 8px; margin-bottom: 15px; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 14px; }
+        input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; background: #fff; }
+        .btn-add { background: #4f46e5; color: white; border: none; padding: 11px 22px; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; }
+        .btn-add:hover { background: #4338ca; }
+        .alert { background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; padding: 12px 16px; border-radius: 10px; margin-bottom: 15px; font-size: 14px; }
 
         /* Q&A Styles */
-        .qa-container { margin-top: 15px; border: 1px solid #eee; padding: 15px; border-radius: 8px; }
+        .qa-container { margin-top: 14px; border: 1px solid #e2e8f0; padding: 16px; border-radius: 12px; background: #f8fafc; }
         .qa-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: start; flex-wrap: wrap; }
         .qa-row input, .qa-row textarea { flex: 1; min-width: 200px; }
-        .qa-row textarea { height: 38px; padding: 8px; resize: vertical; border: 1px solid #ddd; border-radius: 8px; font-family: inherit; }
-        .btn-small { padding: 5px 10px; font-size: 12px; border-radius: 4px; border: none; cursor: pointer; height: 38px; }
-        .btn-remove { background: #ff4444; color: white; }
-        .btn-plus { background: #28a745; color: white; margin-top: 10px; }
+        .qa-row textarea { height: 40px; padding: 8px 12px; resize: vertical; border: 1px solid #cbd5e1; border-radius: 10px; font-family: inherit; }
+        .btn-small { padding: 6px 12px; font-size: 12px; border-radius: 8px; border: none; cursor: pointer; height: 40px; font-weight: 600; }
+        .btn-remove { background: #fee2e2; color: #ef4444; }
+        .btn-plus { background: #eef2ff; color: #4f46e5; margin-top: 8px; }
         
-        .csv-section { background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px dashed #ccc; }
-        
-        /* Centered Switch Board Button */
-        .header { position: relative; }
-        .center-actions {
-            position: absolute;
-            left: 50%;
-            transform: translateX(-50%);
-        }
-        .btn-switch-board {
-            background: #ff9f43; /* Bright Orange */
-            color: white;
-            padding: 10px 25px;
-            border-radius: 50px;
-            text-decoration: none;
-            font-weight: 700;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-            transition: all 0.3s ease;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            border: 2px solid white;
-            font-size: 14px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        .btn-switch-board:hover {
-            transform: translateY(-2px) scale(1.05);
-            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
-            background: #ffcd19; /* Lighter Orange */
-            color: #333;
-        }
+        .csv-section { background: #f8fafc; padding: 16px; border-radius: 12px; margin-bottom: 16px; border: 1px dashed #cbd5e1; }
     </style>
     <script>
         // Pass PHP data to JS

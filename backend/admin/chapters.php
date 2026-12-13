@@ -463,26 +463,7 @@ $chapters = $chapters_query->fetchAll();
         </div>
     </div>
     
-    <nav class="nav">
-        <ul>
-            <li><a href="dashboard.php"><i class="fa-solid fa-house"></i> Dashboard</a></li>
-            <li><a href="scholarship_hub.php" style="color:#8E2DE2; font-weight:700;"><i class="fa-solid fa-wand-magic-sparkles"></i> Scholarship Studio (AI)</a></li>
-            <li><a href="scholarship_exams.php" style="color:#667eea; font-weight:700;"><i class="fa-solid fa-trophy"></i> Live Exams</a></li>
-            <li><a href="users.php"><i class="fa-solid fa-users"></i> Users</a></li>
-            <li><a href="teachers.php"><i class="fa-solid fa-chalkboard-user"></i> Teachers</a></li>
-            <li><a href="classes.php"><i class="fa-solid fa-layer-group"></i> Classes</a></li>
-            <li><a href="subjects.php"><i class="fa-solid fa-book"></i> Subjects</a></li>
-            <li><a href="chapters.php" class="active"><i class="fa-solid fa-file-lines"></i> Chapters</a></li>
-            <li><a href="mcqs.php"><i class="fa-solid fa-list-check"></i> MCQs</a></li>
-            <li><a href="videos.php"><i class="fa-solid fa-video"></i> Videos</a></li>
-            <li><a href="notes.php"><i class="fa-solid fa-note-sticky"></i> Notes</a></li>
-            <li><a href="flashcards.php"><i class="fa-solid fa-bolt"></i> Flashcards</a></li>
-            <li><a href="quick_revision.php"><i class="fa-solid fa-clock-rotate-left"></i> Quick Revision</a></li>
-            <li><a href="content_manager.php"><i class="fa-solid fa-database"></i> Content Manager</a></li>
-            <li><a href="audit_center.php"><i class="fa-solid fa-clipboard-check"></i> Audit Center</a></li>
-            <li><a href="ai_settings.php"><i class="fa-solid fa-robot"></i> AI Settings</a></li>
-        </ul>
-    </nav>
+    <?php include __DIR__ . '/includes/nav.php'; ?>
     
     <div class="container">
         <?php if($message): ?><div class="alert success"><?php echo $message; ?></div><?php endif; ?>

@@ -286,25 +286,7 @@ $notes = $notes_query->fetchAll();
         </div>
     </div>
     
-    <nav class="nav">
-        <ul>
-            <li><a href="dashboard.php"><i class="fa-solid fa-house"></i> Dashboard</a></li>
-            <li><a href="users.php"><i class="fa-solid fa-users"></i> Users</a></li>
-            <li><a href="teachers.php"><i class="fa-solid fa-chalkboard-user"></i> Teachers</a></li>
-            <li><a href="classes.php"><i class="fa-solid fa-layer-group"></i> Classes</a></li>
-            <li><a href="subjects.php"><i class="fa-solid fa-book"></i> Subjects</a></li>
-            <li><a href="chapters.php"><i class="fa-solid fa-file-lines"></i> Chapters</a></li>
-            <li><a href="mcqs.php"><i class="fa-solid fa-list-check"></i> MCQs</a></li>
-            <li><a href="videos.php"><i class="fa-solid fa-video"></i> Videos</a></li>
-            <li><a href="notes.php" class="active"><i class="fa-solid fa-note-sticky"></i> Notes</a></li>
-            <li><a href="flashcards.php"><i class="fa-solid fa-bolt"></i> Flashcards</a></li>
-            <li><a href="quick_revision.php"><i class="fa-solid fa-clock-rotate-left"></i> Quick Revision</a></li>
-            <li><a href="data_verification.php"><i class="fa-solid fa-shield-halved"></i> Verify Data</a></li>
-            <li><a href="content_manager.php"><i class="fa-solid fa-database"></i> Content Manager</a></li>
-            <li><a href="audit_center.php"><i class="fa-solid fa-clipboard-check"></i> Audit Center</a></li>
-            <li><a href="ai_settings.php"><i class="fa-solid fa-robot"></i> AI Settings</a></li>
-        </ul>
-    </nav>
+    <?php include __DIR__ . '/includes/nav.php'; ?>
     
     <div class="container">
         <div class="card">

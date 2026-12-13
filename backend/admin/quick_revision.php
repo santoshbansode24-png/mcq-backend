@@ -247,17 +247,17 @@ $revisions = $revisions_query->fetchAll();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manage Quick Revision - MCQ Admin</title>
+    <title>Quick Revision (Q&A + Reel Feature) - Veeru Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="admin_theme.css?v=<?php echo time(); ?>">
     <style>
-        /* Reusing Dashboard Styles */
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; }
-        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px 40px; display: flex; justify-content: space-between; align-items: center; }
-        .nav { background: white; padding: 0 40px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
-        .nav ul { list-style: none; display: flex; gap: 5px; flex-wrap: wrap; }
-        .nav li a { display: block; padding: 18px 25px; color: #666; text-decoration: none; font-weight: 500; border-bottom: 3px solid transparent; }
-        .nav li a:hover, .nav li a.active { color: #667eea; border-bottom-color: #667eea; }
         .container { max-width: 1200px; margin: 30px auto; padding: 0 40px; }
+        .rev-tabs { display: flex; gap: 12px; margin-bottom: 22px; }
+        .rev-tab-btn { padding: 12px 22px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; font-size: 14px; font-weight: 700; color: #475569; cursor: pointer; transition: all 0.2s; }
+        .rev-tab-btn.active { background: #4f46e5; color: #fff; border-color: #4f46e5; box-shadow: 0 4px 12px rgba(79,70,229,0.25); }
         
         .card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 30px; }
         table { width: 100%; border-collapse: collapse; margin-top: 20px; }
@@ -390,25 +390,15 @@ $revisions = $revisions_query->fetchAll();
         </div>
     </div>
     
-    <nav class="nav">
-        <ul>
-            <li><a href="dashboard.php">Dashboard</a></li>
-            <li><a href="users.php">Users</a></li>
-            <li><a href="classes.php">Classes</a></li>
-            <li><a href="subjects.php">Subjects</a></li>
-            <li><a href="chapters.php">Chapters</a></li>
-            <li><a href="mcqs.php">MCQs</a></li>
-            <li><a href="videos.php">Videos</a></li>
-            <li><a href="notes.php">Notes</a></li>
-            <li><a href="flashcards.php">Flashcards</a></li>
-            <li><a href="quick_revision.php" class="active">Quick Revision</a></li>
-            <li><a href="data_verification.php">Verify Data</a></li>
-            <li><a href="content_manager.php">Content Manager</a></li>
-            <li><a href="audit_center.php">Audit Center</a></li>
-        </ul>
-    </nav>
+    <?php include __DIR__ . '/includes/nav.php'; ?>
     
     <div class="container">
+        <div class="rev-tabs">
+            <button type="button" class="rev-tab-btn active" onclick="switchRevisionTab('qa', this)">📝 Question &amp; Answer (Manual / CSV)</button>
+            <button type="button" class="rev-tab-btn" onclick="switchRevisionTab('reel', this)">🎬 Reel Feature (AI Voiceover + R2)</button>
+        </div>
+
+        <div id="revTabQA">
         <div class="card">
             <h2>Add Quick Revision</h2>
             <?php if($message): ?><div class="alert"><?php echo $message; ?></div><?php endif; ?>
@@ -464,14 +454,8 @@ $revisions = $revisions_query->fetchAll();
                     <button type="button" class="btn-small btn-plus" onclick="addQuaRow()">+ Add Point</button>
                 </div>
 
-                <div style="margin-top: 16px; padding: 12px 14px; background: #faf5ff; border: 1px solid #ddd6fe; border-radius: 8px; display:flex; align-items:center; gap:10px;">
-                    <input type="checkbox" id="auto_voiceover_r2" name="auto_voiceover_r2" value="1" checked style="width:18px; height:18px; cursor:pointer;">
-                    <label for="auto_voiceover_r2" style="margin:0; font-size:13px; font-weight:600; color:#4c1d95; cursor:pointer;">
-                        ✨ Rewrite Explanations with AI Teacher Voiceover (Natural Pauses) & Upload MP3 to Cloudflare R2
-                    </label>
-                </div>
-
-                <button type="submit" class="btn-add" style="margin-top: 16px; width: 100%;">Save Revision Content</button>
+                <input type="hidden" name="auto_voiceover_r2" value="0">
+                <button type="submit" class="btn-add" style="margin-top: 16px; width: 100%;">Save Q&amp;A Revision Content</button>
             </form>
         </div>
 
@@ -508,7 +492,6 @@ $revisions = $revisions_query->fetchAll();
                         </td>
                         <td>
                             <button type="button" onclick='showPointsPreview(<?php echo htmlspecialchars(json_encode($points ?: []), ENT_QUOTES, "UTF-8"); ?>, <?php echo htmlspecialchars(json_encode($rev["title"]), ENT_QUOTES, "UTF-8"); ?>)' class="btn-small" style="background:#4f46e5;color:#fff;margin-right:6px;padding:6px 12px;border-radius:6px;cursor:pointer;">👁️ View</button>
-                            <button type="button" onclick="generateReelVoiceBatch(<?php echo (int)$rev['revision_id']; ?>, '<?php echo !empty($rev['key_points_mr']) && empty($rev['key_points']) ? 'mr' : 'en'; ?>', this)" class="btn-small" style="background:#7c3aed;color:#fff;margin-right:6px;padding:6px 10px;border-radius:6px;cursor:pointer;border:none;">🎙️ AI Voice + R2</button>
                             <a href="?delete=<?php echo $rev['revision_id']; ?>" class="btn-delete" onclick="return confirm('Delete this revision?')">Delete</a>
                         </td>
                     </tr>
@@ -516,7 +499,57 @@ $revisions = $revisions_query->fetchAll();
                 </tbody>
             </table>
         </div>
+        </div> <!-- end revTabQA -->
+
+        <div id="revTabReel" style="display:none;">
+            <div class="card">
+                <h2>🎬 Reel Feature (AI Teacher Voiceover + Cloudflare R2)</h2>
+                <p style="font-size:13px; color:#64748b; margin-bottom:16px;">Generate AI Teacher Voiceover audio clips and upload MP3s to Cloudflare R2 for any chapter's Quick Revision Reels.</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Chapter</th>
+                            <th>Languages</th>
+                            <th>Points</th>
+                            <th>AI Reel Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach($revisions as $rev):
+                            $rPoints = json_decode($rev['key_points'], true);
+                        ?>
+                        <tr>
+                            <td><strong><?php echo htmlspecialchars($rev['title']); ?></strong></td>
+                            <td>
+                                <small style="color:#667eea;font-weight:600;"><?php echo htmlspecialchars($rev['subject_name']); ?></small><br>
+                                <?php echo htmlspecialchars($rev['chapter_name']); ?>
+                            </td>
+                            <td>
+                                <span style="display:inline-block;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:700;margin-right:3px;background:<?php echo !empty($rev['key_points']) ? '#dcfce7;color:#166534' : '#f1f5f9;color:#94a3b8'; ?>;">EN</span>
+                                <span style="display:inline-block;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:700;margin-right:3px;background:<?php echo !empty($rev['key_points_mr']) ? '#ede9fe;color:#5b21b6' : '#f1f5f9;color:#94a3b8'; ?>;">MR</span>
+                                <span style="display:inline-block;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:700;background:<?php echo !empty($rev['key_points_hi']) ? '#ffedd5;color:#9a3412' : '#f1f5f9;color:#94a3b8'; ?>;">HI</span>
+                            </td>
+                            <td><?php echo is_array($rPoints) ? count($rPoints) : 0; ?> points</td>
+                            <td>
+                                <button type="button" onclick="generateReelVoiceBatch(<?php echo (int)$rev['revision_id']; ?>, '<?php echo !empty($rev['key_points_mr']) && empty($rev['key_points']) ? 'mr' : 'en'; ?>', this)" class="btn-small" style="background:#7c3aed;color:#fff;padding:8px 14px;border-radius:8px;cursor:pointer;border:none;font-weight:700;">🎙️ Generate AI Reel Voice + R2</button>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
+
+    <script>
+        function switchRevisionTab(tab, btn) {
+            document.querySelectorAll('.rev-tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('revTabQA').style.display = (tab === 'qa') ? 'block' : 'none';
+            document.getElementById('revTabReel').style.display = (tab === 'reel') ? 'block' : 'none';
+        }
+    </script>
 
     <!-- Preview Modal -->
     <div id="previewModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:9999;justify-content:center;align-items:center;">

@@ -60,14 +60,14 @@ $chapters = $chaptersStmt->fetchAll(PDO::FETCH_ASSOC);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Veeru AI Tutor (PDF to 3-Language Voice) - Admin</title>
+    <title>Veeru AI Voice Tutor - Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="admin_theme.css?v=<?php echo time(); ?>">
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f3f4f6; color: #1f2937; }
-        .topbar { background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; padding: 16px 28px; display: flex; justify-content: space-between; align-items: center; }
-        .topbar h1 { font-size: 20px; font-weight: 700; }
-        .topbar a { color: #e0e7ff; text-decoration: none; font-weight: 600; font-size: 14px; }
-        .wrap { max-width: 1100px; margin: 28px auto; padding: 0 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .wrap { max-width: 1180px; margin: 28px auto; padding: 0 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
         @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } }
         .card { background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
         .card h2 { font-size: 18px; margin-bottom: 6px; color: #111827; }
@@ -91,10 +91,21 @@ $chapters = $chaptersStmt->fetchAll(PDO::FETCH_ASSOC);
     </style>
 </head>
 <body>
-    <div class="topbar">
-        <h1>🎙️ Veeru AI Voice Tutor — PDF to 3-Language Voice (<?php echo htmlspecialchars($board_name); ?>)</h1>
-        <a href="dashboard.php">← Back to Dashboard</a>
+    <div class="header glass">
+        <h1>🎙️ Veeru AI Voice Tutor</h1>
+        <div class="center-actions">
+            <a href="select_board.php" class="btn-switch-board">🔁 Switch Board</a>
+            <span>Running: <?php echo htmlspecialchars($board_name); ?></span>
+        </div>
+        <div class="header-right">
+            <div class="admin-info">
+                <div class="name"><span><?php echo htmlspecialchars($board_name); ?></span> &nbsp; <?php echo htmlspecialchars($_SESSION['admin_name'] ?? 'Admin'); ?></div>
+                <div class="email"><?php echo htmlspecialchars($_SESSION['admin_email'] ?? ''); ?></div>
+            </div>
+            <a href="logout.php" class="btn-logout">Logout</a>
+        </div>
     </div>
+    <?php include __DIR__ . '/includes/nav.php'; ?>
 
     <div class="wrap">
         <div class="card">

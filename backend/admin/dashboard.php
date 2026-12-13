@@ -191,63 +191,7 @@ try {
     </div>
     
     <!-- Navigation -->
-    <nav class="nav">
-        <ul>
-            <?php if ($selected_board === 'Scholarship'): ?>
-                <li><a href="dashboard.php" class="active"><i class="fa-solid fa-house"></i> Dashboard</a></li>
-                <li><a href="scholarship_exams.php" style="color:#d63031; font-weight:700;"><i class="fa-solid fa-trophy"></i> Live Exams</a></li>
-                <li><a href="scholarship_hub.php" style="color:#8E2DE2; font-weight:700;"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Question Studio</a></li>
-                <li><a href="subjects.php"><i class="fa-solid fa-book"></i> Subjects</a></li>
-                <li><a href="chapters.php"><i class="fa-solid fa-file-lines"></i> Chapters</a></li>
-                <li><a href="mcqs.php"><i class="fa-solid fa-list-check"></i> MCQs</a></li>
-                <li><a href="users.php"><i class="fa-solid fa-users"></i> Students</a></li>
-            <?php else: ?>
-                <li><a href="dashboard.php" class="active"><i class="fa-solid fa-house"></i> Dashboard</a></li>
-                <li><a href="veeru_tutor.php" style="color:#4f46e5; font-weight:700;"><i class="fa-solid fa-microphone"></i> Veeru AI Tutor</a></li>
-                <li><a href="scholarship_hub.php" style="color:#8E2DE2; font-weight:700;"><i class="fa-solid fa-wand-magic-sparkles"></i> Scholarship AI</a></li>
-                <li><a href="scholarship_exams.php" style="color:#d63031; font-weight:700;"><i class="fa-solid fa-trophy"></i> Live Exams</a></li>
-
-                <li class="nav-dropdown">
-                    <a href="chapters.php"><i class="fa-solid fa-book"></i> Academic <i class="fa-solid fa-chevron-down" style="font-size:10px;"></i></a>
-                    <div class="nav-dropdown-menu">
-                        <a href="classes.php"><i class="fa-solid fa-layer-group"></i> Classes</a>
-                        <a href="subjects.php"><i class="fa-solid fa-book"></i> Subjects</a>
-                        <a href="chapters.php"><i class="fa-solid fa-file-lines"></i> Chapters</a>
-                    </div>
-                </li>
-
-                <li class="nav-dropdown">
-                    <a href="mcqs.php"><i class="fa-solid fa-folder-open"></i> Content <i class="fa-solid fa-chevron-down" style="font-size:10px;"></i></a>
-                    <div class="nav-dropdown-menu">
-                        <a href="mcqs.php"><i class="fa-solid fa-list-check"></i> MCQs</a>
-                        <a href="videos.php"><i class="fa-solid fa-video"></i> Videos</a>
-                        <a href="notes.php"><i class="fa-solid fa-note-sticky"></i> Notes</a>
-                        <a href="flashcards.php"><i class="fa-solid fa-bolt"></i> Flashcards</a>
-                        <a href="quick_revision.php"><i class="fa-solid fa-clock-rotate-left"></i> Quick Revision</a>
-                    </div>
-                </li>
-
-                <li class="nav-dropdown">
-                    <a href="users.php"><i class="fa-solid fa-users"></i> People <i class="fa-solid fa-chevron-down" style="font-size:10px;"></i></a>
-                    <div class="nav-dropdown-menu">
-                        <a href="users.php"><i class="fa-solid fa-users"></i> Students / Users</a>
-                        <a href="teachers.php"><i class="fa-solid fa-chalkboard-user"></i> Teachers</a>
-                    </div>
-                </li>
-
-                <li class="nav-dropdown">
-                    <a href="ai_settings.php"><i class="fa-solid fa-gear"></i> Tools <i class="fa-solid fa-chevron-down" style="font-size:10px;"></i></a>
-                    <div class="nav-dropdown-menu">
-                        <a href="ai_settings.php"><i class="fa-solid fa-robot"></i> AI Settings</a>
-                        <a href="data_verification.php"><i class="fa-solid fa-shield-halved"></i> Verify Data</a>
-                        <a href="content_manager.php"><i class="fa-solid fa-database"></i> Content Manager</a>
-                        <a href="audit_center.php"><i class="fa-solid fa-clipboard-check"></i> Audit Center</a>
-                        <a href="../api/ai_billing_audit.php" target="_blank"><i class="fa-solid fa-receipt"></i> AI Billing</a>
-                    </div>
-                </li>
-            <?php endif; ?>
-        </ul>
-    </nav>
+    <?php include __DIR__ . '/includes/nav.php'; ?>
     
     <!-- Main Content -->
     <div class="container">
@@ -320,23 +264,17 @@ try {
                 </a>
             </div>
         <?php else: ?>
-        <!-- Scholarship Studio Banner Card -->
-        <div style="background: linear-gradient(135deg, #8E2DE2 0%, #4A00E0 100%); padding: 25px 30px; border-radius: 18px; margin-bottom: 30px; display: flex; justify-content: space-between; align-items: center; color: white; box-shadow: 0 10px 25px rgba(142, 45, 226, 0.25);">
+        <!-- Veeru AI Voice Tutor Quick Banner -->
+        <div style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); padding: 22px 28px; border-radius: 16px; margin-bottom: 26px; display: flex; justify-content: space-between; align-items: center; color: white; box-shadow: 0 8px 20px rgba(79, 70, 229, 0.22); flex-wrap: wrap; gap: 14px;">
             <div>
-                <h2 style="font-size: 22px; font-weight: 800; margin-bottom: 6px; display: flex; align-items: center; gap: 10px;">
-                    ✨ Competitive Exam &amp; Scholarship Studio (AI)
-                    <span style="background: rgba(255,255,255,0.25); font-size: 12px; padding: 3px 10px; border-radius: 20px; font-weight: 700;">GEMINI 2.5</span>
+                <h2 style="font-size: 20px; font-weight: 800; margin-bottom: 4px;">
+                    🎙️ Veeru AI Voice Tutor (PDF → Marathi, Hindi &amp; English)
                 </h2>
-                <p style="font-size: 14px; opacity: 0.95; margin: 0;">Generate questions for Navodaya, Sainik School, Olympiad, MTS/NMMS, and 5th &amp; 8th Scholarship exams with AI.</p>
+                <p style="font-size: 13px; opacity: 0.92; margin: 0;">Upload any Chapter PDF and generate interactive voice lessons in all 3 languages with English technical terms.</p>
             </div>
-            <div style="display: flex; gap: 12px;">
-                <a href="scholarship_hub.php" style="background: white; color: #4A00E0; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: 800; font-size: 14px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
-                    🚀 Open AI Studio
-                </a>
-                <a href="scholarship_exams.php" style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.4); padding: 12px 20px; border-radius: 10px; text-decoration: none; font-weight: 700; font-size: 14px; white-space: nowrap;">
-                    🏆 Live Exams
-                </a>
-            </div>
+            <a href="veeru_tutor.php" style="background: white; color: #4f46e5; padding: 11px 22px; border-radius: 10px; text-decoration: none; font-weight: 800; font-size: 14px; white-space: nowrap;">
+                Open Veeru AI Tutor →
+            </a>
         </div>
 
         <!-- Statistics -->

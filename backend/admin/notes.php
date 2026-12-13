@@ -315,8 +315,8 @@ $notes = $notes_query->fetchAll();
                     </select>
 
                     <select name="note_type" id="note_type_select" onchange="toggleNoteInputs()">
+                        <option value="pdf_upload" selected>PDF (Upload File)</option>
                         <option value="pdf_drive">PDF (Google Drive / Link)</option>
-                        <option value="pdf_upload">PDF (Upload File)</option>
                         <option value="html">HTML Content</option>
                     </select>
                     

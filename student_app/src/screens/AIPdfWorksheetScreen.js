@@ -9,7 +9,8 @@ import {
     ActivityIndicator,
     Switch,
     StatusBar,
-    RefreshControl
+    RefreshControl,
+    Platform
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -302,12 +303,22 @@ const AIPdfWorksheetScreen = ({ navigation, user }) => {
             }
 
             const html = createHTML(finalMCQs, finalShort, finalLong, subjectStr || 'Knowledge Vault Docs', currentMarks);
-            const { uri } = await Print.printToFileAsync({ html });
-            await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
+            if (Platform.OS === 'web') {
+                await Print.printAsync({ html });
+            } else {
+                const { uri } = await Print.printToFileAsync({ html, base64: false });
+                if (!uri) throw new Error('PDF file URI was not created.');
+                const canShare = await Sharing.isAvailableAsync();
+                if (canShare) {
+                    await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
+                } else {
+                    await Print.printAsync({ uri });
+                }
+            }
 
         } catch (error) {
-            console.error(error);
-            Alert.alert('Error', 'Failed to compile worksheet. Please try again.');
+            console.error('[AIPdfWorksheet] Error:', error);
+            Alert.alert('Error', `Failed to compile worksheet: ${error?.message || 'Please try again.'}`);
         } finally {
             setGenerating(false);
         }

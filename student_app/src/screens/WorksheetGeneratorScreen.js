@@ -9,7 +9,8 @@ import {
     ActivityIndicator,
     Switch,
     StatusBar,
-    TextInput
+    TextInput,
+    Platform
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -243,28 +244,26 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
             const shouldFetchShort = mode === 'auto' ? includeFlashcards : manualShortCount > 0;
             const shouldFetchLong = mode === 'auto' ? includeRevision : manualLongCount > 0;
 
-            // 1. Fetch content for ALL selected chapters
+            // 1. Fetch content for ALL selected chapters in parallel (3x faster)
             const promises = selectedChapterIds.map(async (chapterId) => {
                 const results = { mcqs: [], flashcards: [], revision: [] };
 
-                if (shouldFetchMCQ) {
-                    try {
-                        const res = await fetchMCQs(chapterId, false, language);
-                        if (res.status === 'success') results.mcqs = res.data;
-                    } catch (e) { }
+                const [mcqRes, fcRes, revRes] = await Promise.all([
+                    shouldFetchMCQ ? fetchMCQs(chapterId, false, language).catch(() => null) : Promise.resolve(null),
+                    shouldFetchShort ? fetchFlashcards(chapterId, false, language).catch(() => null) : Promise.resolve(null),
+                    shouldFetchLong ? fetchQuickRevision(chapterId, false, language).catch(() => null) : Promise.resolve(null),
+                ]);
+
+                if (mcqRes?.status === 'success' && Array.isArray(mcqRes.data)) {
+                    results.mcqs = mcqRes.data;
                 }
-                if (shouldFetchShort) {
-                    try {
-                        const res = await fetchFlashcards(chapterId, false, language);
-                        if (Array.isArray(res)) results.flashcards = res;
-                        else if (res.data) results.flashcards = res.data;
-                    } catch (e) { }
+                if (Array.isArray(fcRes)) {
+                    results.flashcards = fcRes;
+                } else if (Array.isArray(fcRes?.data)) {
+                    results.flashcards = fcRes.data;
                 }
-                if (shouldFetchLong) {
-                    try {
-                        const res = await fetchQuickRevision(chapterId, false, language);
-                        if (res.data) results.revision = res.data;
-                    } catch (e) { }
+                if (Array.isArray(revRes?.data)) {
+                    results.revision = revRes.data;
                 }
                 return results;
             });
@@ -409,20 +408,41 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
             const subjectNames = selectedSubjects.map(s => s.subject_name).join(' & ');
             const html = createHTML(finalMCQs, finalShort, finalLong, subjectNames, currentMarks);
 
-            // 4. Print
-            const { uri } = await Print.printToFileAsync({ html });
-            await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
+            // 4. Print & Share
+            if (Platform.OS === 'web') {
+                await Print.printAsync({ html });
+            } else {
+                const { uri } = await Print.printToFileAsync({ html, base64: false });
+                if (!uri) throw new Error('PDF file URI was not created.');
+                const canShare = await Sharing.isAvailableAsync();
+                if (canShare) {
+                    await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
+                } else {
+                    await Print.printAsync({ uri });
+                }
+            }
 
         } catch (error) {
-            Alert.alert('Error', 'Failed to generate worksheet.');
-            console.error(error);
+            Alert.alert('Error', `Failed to generate worksheet: ${error?.message || 'Please try again.'}`);
+            console.error('[WorksheetGenerator] Error:', error);
         } finally {
             setGenerating(false);
         }
     };
 
+    const escapeHtml = (val) => {
+        if (val === null || val === undefined) return '';
+        return String(val)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    };
+
     const createHTML = (mcqs, short, long, subjectTitle, currentMarks) => {
-        const studentName = user?.name || "Student";
+        const studentName = escapeHtml(user?.name || "Student");
+        const safeSubjectTitle = escapeHtml(subjectTitle);
         const date = new Date().toLocaleDateString();
 
         let mcqSection = "";
@@ -436,15 +456,15 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
             mcqs.forEach(q => {
                 mcqSection += `
                 <li class="question-item">
-                    <div class="question-text">${q.question || q.question_text}</div>
+                    <div class="question-text">${escapeHtml(q.question || q.question_text)}</div>
                     <div class="options-grid">
-                        <div class="option">(A) ${q.option_a}</div>
-                        <div class="option">(B) ${q.option_b}</div>
-                        <div class="option">(C) ${q.option_c}</div>
-                        <div class="option">(D) ${q.option_d}</div>
+                        <div class="option">(A) ${escapeHtml(q.option_a)}</div>
+                        <div class="option">(B) ${escapeHtml(q.option_b)}</div>
+                        <div class="option">(C) ${escapeHtml(q.option_c)}</div>
+                        <div class="option">(D) ${escapeHtml(q.option_d)}</div>
                     </div>
                 </li>`;
-                answerKey += `<li>${q.correct_answer}</li>`;
+                answerKey += `<li>${escapeHtml(q.correct_answer)}</li>`;
             });
             mcqSection += `</ol>`;
             answerKey += `</ol>`;
@@ -454,8 +474,8 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
             shortSection += `<h3>Section B: Short Answer Questions (2 Marks each)</h3><ol>`;
             answerKey += `<h4>Section B Answers</h4><ol>`;
             short.forEach(q => {
-                const questionText = q.question_front || q.question || q.front || "Question";
-                const answerText = q.answer_back || q.answer || q.back || "Answer";
+                const questionText = escapeHtml(q.question_front || q.question || q.front || "Question");
+                const answerText = escapeHtml(q.answer_back || q.answer || q.back || "Answer");
                 shortSection += `<li class="question-item"><div class="question-text">${questionText}</div><br/><br/><br/></li>`;
                 answerKey += `<li>${answerText}</li>`;
             });
@@ -467,18 +487,19 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
             longSection += `<h3>Section C: Long Answer Questions (5 Marks each)</h3><ol>`;
             answerKey += `<h4>Section C Model Answers</h4><ul style="list-style-type: none; padding: 0;">`;
             long.forEach((q, index) => {
-                // Handle legacy string answers by wrapping in ul
-                const cleanAnswer = (typeof q.a === 'string' && q.a.includes('\\n')) ?
-                    '<ul>' + q.a.split('\\n').map(l => `<li>${l}</li>`).join('') + '</ul>' :
-                    q.a;
+                const safeQ = escapeHtml(q.q);
+                const rawAns = typeof q.a === 'string' ? q.a : String(q.a ?? '');
+                const cleanAnswer = rawAns.includes('\n') ?
+                    '<ul>' + rawAns.split('\n').map(l => `<li>${escapeHtml(l)}</li>`).join('') + '</ul>' :
+                    escapeHtml(rawAns);
 
-                longSection += `<li class="question-item"><div class="question-text">${q.q}</div><br/><br/><br/><br/><br/></li>`;
+                longSection += `<li class="question-item"><div class="question-text">${safeQ}</div><br/><br/><br/><br/><br/></li>`;
 
                 answerKey += `
                <li style="margin-bottom: 20px; border-bottom: 1px dashed #ccc; padding-bottom: 15px;">
-                   <div style="font-weight:bold; margin-bottom:5px;">Q${index + 1}: ${q.q}</div>
+                   <div style="font-weight:bold; margin-bottom:5px;">Q${index + 1}: ${safeQ}</div>
                    <div style="color: #2563eb; margin-bottom:5px;">Ans: ${cleanAnswer}</div>
-                   ${q.e ? `<div style="font-size: 0.9em; color: #555; background:#f9f9f9; padding:5px; border-left: 3px solid #ccc;"><em>Note: ${q.e}</em></div>` : ''}
+                   ${q.e ? `<div style="font-size: 0.9em; color: #555; background:#f9f9f9; padding:5px; border-left: 3px solid #ccc;"><em>Note: ${escapeHtml(q.e)}</em></div>` : ''}
                </li>`;
             });
             longSection += `</ol>`;
@@ -582,7 +603,7 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
             <div class="watermark">VEERU APP</div>
             <div class="header">
               <h1>WORKSHEET</h1>
-              <p>Subjects: ${subjectTitle}</p>
+              <p>Subjects: ${safeSubjectTitle}</p>
             </div>
             
             <div class="details">

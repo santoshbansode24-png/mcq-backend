@@ -271,20 +271,21 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
             const chapterResults = await Promise.all(promises);
 
             chapterResults.forEach(res => {
-                allMCQs = [...allMCQs, ...res.mcqs];
-                allFlashcards = [...allFlashcards, ...res.flashcards];
-                allRevision = [...allRevision, ...res.revision];
+                if (Array.isArray(res.mcqs)) allMCQs.push(...res.mcqs.filter(Boolean));
+                if (Array.isArray(res.flashcards)) allFlashcards.push(...res.flashcards.filter(Boolean));
+                if (Array.isArray(res.revision)) allRevision.push(...res.revision.filter(Boolean));
             });
 
             // 2. Filter/Randomize (Using Fisher-Yates shuffle for true randomness)
             const shuffle = (array) => {
-                let currentIndex = array.length, randomIndex;
+                const copy = [...array];
+                let currentIndex = copy.length, randomIndex;
                 while (currentIndex !== 0) {
                     randomIndex = Math.floor(Math.random() * currentIndex);
                     currentIndex--;
-                    [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+                    [copy[currentIndex], copy[randomIndex]] = [copy[randomIndex], copy[currentIndex]];
                 }
-                return array;
+                return copy;
             };
 
             let finalMCQs = [];
@@ -292,31 +293,28 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
             let finalLong = [];
             let currentMarks = 0;
 
-            // --- Long Answer Extraction Logic (Robust) ---
-            let extractedQuestions = [];
-            if ((mode === 'auto' ? includeRevision : manualLongCount > 0) && allRevision.length > 0) {
-                allRevision.forEach(doc => {
-                    let points = doc.key_points || doc.content || doc.point; // Handle legacy keys
+            const extractLongQuestions = (revisionDocs) => {
+                const list = [];
+                revisionDocs.forEach(doc => {
+                    if (!doc || typeof doc !== 'object') return;
+                    let points = doc.key_points || doc.content || doc.point;
 
-                    // Safety: Ensure points is parsable if string
                     if (typeof points === 'string' && points.trim().startsWith('[')) {
                         try { points = JSON.parse(points); } catch (e) { }
                     }
 
                     if (Array.isArray(points)) {
-                        // Case A: New format Q&A Array
                         points.forEach(item => {
-                            if (item.q && item.a && item.q !== "Question") {
-                                extractedQuestions.push({
+                            if (item && typeof item === 'object' && item.q && item.a && item.q !== "Question") {
+                                list.push({
                                     q: item.q,
                                     a: item.a,
                                     e: item.e || null
                                 });
                             }
                         });
-                    } else if (typeof points === 'string') {
-                        // Case B: Legacy string content
-                        extractedQuestions.push({
+                    } else if (typeof points === 'string' && points.trim().length > 0) {
+                        list.push({
                             q: `Explain the key concepts of: ${doc.title || "Subject Matter"}`,
                             a: points,
                             e: null
@@ -324,11 +322,10 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
                     }
                 });
 
-                // Fallback: If title extraction works but empty content
-                if (extractedQuestions.length === 0 && allRevision.length > 0) {
-                    allRevision.forEach(doc => {
-                        if (doc.title) {
-                            extractedQuestions.push({
+                if (list.length === 0 && revisionDocs.length > 0) {
+                    revisionDocs.forEach(doc => {
+                        if (doc && doc.title) {
+                            list.push({
                                 q: `Write a short note on: ${doc.title}`,
                                 a: "Refer to textbook or class notes.",
                                 e: null
@@ -336,48 +333,72 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
                         }
                     });
                 }
-            }
+                return list;
+            };
+
+            // --- Long Answer Extraction Logic (Robust) ---
+            let extractedQuestions = shouldFetchLong && allRevision.length > 0
+                ? extractLongQuestions(allRevision)
+                : [];
+
+            const targetTotalMarks = mode === 'manual' ? manualTotalMarks : totalMarks;
 
             if (mode === 'manual') {
-                // MANUAL MARKS DISTRIBUTION
-                if (manualLongCount > 0 && extractedQuestions.length > 0) {
-                    finalLong = shuffle(extractedQuestions).slice(0, manualLongCount);
-                    currentMarks += finalLong.length * 5;
-                }
+                // MANUAL MARKS DISTRIBUTION (use requested counts, then fill remaining marks from present selected data)
+                const poolLong = manualLongCount > 0 ? shuffle(extractedQuestions) : [];
+                const poolShort = manualShortCount > 0 ? shuffle(allFlashcards) : [];
+                const poolMCQ = manualMCQCount > 0 ? shuffle(allMCQs) : [];
 
-                if (manualShortCount > 0 && allFlashcards.length > 0) {
-                    finalShort = shuffle([...allFlashcards]).slice(0, manualShortCount);
-                    currentMarks += finalShort.length * 2;
-                }
+                finalLong = poolLong.slice(0, manualLongCount);
+                currentMarks += finalLong.length * 5;
 
-                if (manualMCQCount > 0 && allMCQs.length > 0) {
-                    finalMCQs = shuffle([...allMCQs]).slice(0, manualMCQCount);
-                    currentMarks += finalMCQs.length * 1;
+                finalShort = poolShort.slice(0, manualShortCount);
+                currentMarks += finalShort.length * 2;
+
+                finalMCQs = poolMCQ.slice(0, manualMCQCount);
+                currentMarks += finalMCQs.length * 1;
+
+                // Redistribute any shortfall from missing question types using remaining present data
+                let idxLong = finalLong.length;
+                let idxShort = finalShort.length;
+                let idxMCQ = finalMCQs.length;
+
+                while (currentMarks + 5 <= targetTotalMarks && idxLong < poolLong.length) {
+                    finalLong.push(poolLong[idxLong++]);
+                    currentMarks += 5;
+                }
+                while (currentMarks + 2 <= targetTotalMarks && idxShort < poolShort.length) {
+                    finalShort.push(poolShort[idxShort++]);
+                    currentMarks += 2;
+                }
+                while (currentMarks + 1 <= targetTotalMarks && idxMCQ < poolMCQ.length) {
+                    finalMCQs.push(poolMCQ[idxMCQ++]);
+                    currentMarks += 1;
                 }
             } else {
                 // AUTO DYNAMIC MARKS DISTRIBUTION
-                const targetMarks = totalMarks;
                 const weightLong = includeRevision ? 50 : 0;
                 const weightShort = includeFlashcards ? 30 : 0;
                 const weightMCQ = includeMCQs ? 20 : 0;
                 const totalWeight = weightLong + weightShort + weightMCQ;
 
-                let quotaLong = totalWeight > 0 ? (weightLong / totalWeight) * targetMarks : 0;
-                let quotaShort = totalWeight > 0 ? (weightShort / totalWeight) * targetMarks : 0;
-                let quotaMCQ = totalWeight > 0 ? (weightMCQ / totalWeight) * targetMarks : 0;
+                const quotaLong = totalWeight > 0 ? (weightLong / totalWeight) * targetTotalMarks : 0;
+                const poolLong = includeRevision ? shuffle(extractedQuestions) : [];
+                const poolShort = includeFlashcards ? shuffle(allFlashcards) : [];
+                const poolMCQ = includeMCQs ? shuffle(allMCQs) : [];
 
-                if (includeRevision && extractedQuestions.length > 0) {
+                if (includeRevision && poolLong.length > 0) {
                     const maxQuestions = Math.floor(quotaLong / 5);
-                    const count = Math.min(Math.max(1, maxQuestions), extractedQuestions.length);
-                    finalLong = shuffle(extractedQuestions).slice(0, count);
+                    const count = Math.min(Math.max(1, maxQuestions), poolLong.length);
+                    finalLong = poolLong.slice(0, count);
                     currentMarks += finalLong.length * 5;
                 }
 
-                if (includeFlashcards && allFlashcards.length > 0) {
-                    const remainingForOthers = targetMarks - currentMarks;
+                if (includeFlashcards && poolShort.length > 0) {
+                    const remainingForOthers = Math.max(0, targetTotalMarks - currentMarks);
                     let limit = 0;
 
-                    if (!includeMCQs) {
+                    if (!includeMCQs || poolMCQ.length === 0) {
                         limit = remainingForOthers;
                     } else {
                         const remainingWeight = weightShort + weightMCQ;
@@ -385,27 +406,45 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
                     }
 
                     const maxQuestions = Math.floor(limit / 2);
-                    const count = Math.min(Math.max(1, maxQuestions), allFlashcards.length);
+                    const count = Math.min(Math.max(1, maxQuestions), poolShort.length);
 
-                    finalShort = shuffle([...allFlashcards]).slice(0, count);
+                    finalShort = poolShort.slice(0, count);
                     currentMarks += finalShort.length * 2;
                 }
 
-                if (includeMCQs && allMCQs.length > 0) {
-                    const remaining = targetMarks - currentMarks;
-                    const count = Math.min(Math.max(remaining, 5), allMCQs.length);
-                    finalMCQs = shuffle([...allMCQs]).slice(0, count);
+                if (includeMCQs && poolMCQ.length > 0) {
+                    const remaining = Math.max(0, targetTotalMarks - currentMarks);
+                    const count = remaining > 0 ? Math.min(remaining, poolMCQ.length) : 0;
+                    finalMCQs = poolMCQ.slice(0, count);
                     currentMarks += finalMCQs.length * 1;
+                }
+
+                // Fill any remaining marks from unused selected types if another type had 0 questions
+                let idxLong = finalLong.length;
+                let idxShort = finalShort.length;
+                let idxMCQ = finalMCQs.length;
+
+                while (currentMarks + 5 <= targetTotalMarks && idxLong < poolLong.length) {
+                    finalLong.push(poolLong[idxLong++]);
+                    currentMarks += 5;
+                }
+                while (currentMarks + 2 <= targetTotalMarks && idxShort < poolShort.length) {
+                    finalShort.push(poolShort[idxShort++]);
+                    currentMarks += 2;
+                }
+                while (currentMarks + 1 <= targetTotalMarks && idxMCQ < poolMCQ.length) {
+                    finalMCQs.push(poolMCQ[idxMCQ++]);
+                    currentMarks += 1;
                 }
             }
 
             if (finalMCQs.length === 0 && finalShort.length === 0 && finalLong.length === 0) {
-                Alert.alert('No Questions Found', 'Could not find questions for the selected chapters and categories.');
+                Alert.alert('No Questions Available', 'No question available to generate worksheet.');
                 return;
             }
 
             // 3. Generate HTML
-            const subjectNames = selectedSubjects.map(s => s.subject_name).join(' & ');
+            const subjectNames = selectedSubjects.map(s => s?.subject_name).filter(Boolean).join(' & ') || 'Worksheet';
             const html = createHTML(finalMCQs, finalShort, finalLong, subjectNames, currentMarks);
 
             // 4. Print & Share
@@ -454,6 +493,7 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
             mcqSection += `<h3>Section A: Multiple Choice Questions (1 Mark each)</h3><ol>`;
             answerKey += `<h4>Section A Answers</h4><ol>`;
             mcqs.forEach(q => {
+                if (!q) return;
                 mcqSection += `
                 <li class="question-item">
                     <div class="question-text">${escapeHtml(q.question || q.question_text)}</div>
@@ -474,6 +514,7 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
             shortSection += `<h3>Section B: Short Answer Questions (2 Marks each)</h3><ol>`;
             answerKey += `<h4>Section B Answers</h4><ol>`;
             short.forEach(q => {
+                if (!q) return;
                 const questionText = escapeHtml(q.question_front || q.question || q.front || "Question");
                 const answerText = escapeHtml(q.answer_back || q.answer || q.back || "Answer");
                 shortSection += `<li class="question-item"><div class="question-text">${questionText}</div><br/><br/><br/></li>`;
@@ -487,6 +528,7 @@ const WorksheetGeneratorScreen = ({ navigation, user }) => {
             longSection += `<h3>Section C: Long Answer Questions (5 Marks each)</h3><ol>`;
             answerKey += `<h4>Section C Model Answers</h4><ul style="list-style-type: none; padding: 0;">`;
             long.forEach((q, index) => {
+                if (!q) return;
                 const safeQ = escapeHtml(q.q);
                 const rawAns = typeof q.a === 'string' ? q.a : String(q.a ?? '');
                 const cleanAnswer = rawAns.includes('\n') ?

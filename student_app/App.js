@@ -12,17 +12,8 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Screen Imports
-import LoginScreen from './src/screens/LoginScreen';
-import RegisterScreen from './src/screens/RegisterScreen';
-import SetupScreen from './src/screens/SetupScreen';
-import ClassSelectionScreen from './src/screens/ClassSelectionScreen';
+// Screen Imports (MainScreen is eager for instant dashboard; other stack screens lazy-load via getComponent)
 import MainScreen from './src/screens/MainScreen';
-import VideoPlayerScreen from './src/screens/VideoPlayerScreen';
-import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
-import SubscriptionScreen from './src/screens/SubscriptionScreen';
-import LiveClassScreen from './src/screens/LiveClassScreen';
-import ChatScreen from './src/screens/ChatScreen';
 
 
 // Server Config
@@ -39,6 +30,7 @@ SplashScreen.preventAutoHideAsync();
 export default function App() {
   const [serverChecked, setServerChecked] = useState(false);
   const [initialRoute, setInitialRoute] = useState(null);
+  const [initialUser, setInitialUser] = useState(null);
   const [fontsLoaded, error] = useFonts({
     'NotoSans-Regular': require('./assets/fonts/NotoSansDevanagari-Regular.ttf'),
     'NotoSans-Bold': require('./assets/fonts/NotoSansDevanagari-Bold.ttf'),
@@ -148,16 +140,19 @@ export default function App() {
   // Check Server Status on App Start
   useEffect(() => {
     const initServer = async () => {
-      // 1. Kick off server check in the background (NON-BLOCKING - never delays splash)
-      checkServerConnection().catch(e => {
-        console.log('Server check failed (likely offline):', e.message);
-      });
+      // 1. Defer background server health ping so it doesn't compete with initial Dashboard requests
+      setTimeout(() => {
+        checkServerConnection().catch(e => {
+          console.log('Server check failed (likely offline):', e.message);
+        });
+      }, 2000);
 
       // 2. Always Check Session immediately, even if offline
       try {
         const savedUser = await AsyncStorage.getItem('user_data');
         const userData = savedUser ? JSON.parse(savedUser) : null;
         if (userData) {
+          setInitialUser(userData);
           if (!userData.class_id || !userData.board_type) {
             setInitialRoute('Setup');
           } else {
@@ -207,18 +202,18 @@ export default function App() {
                 animationEnabled: true
               }}
             >
-              <Stack.Screen name="Login" component={LoginScreen} />
-              <Stack.Screen name="Register" component={RegisterScreen} />
-              <Stack.Screen name="Setup" component={SetupScreen} />
-              <Stack.Screen name="ClassSelection" component={ClassSelectionScreen} />
-              <Stack.Screen name="Main" component={MainScreen} />
-              <Stack.Screen name="VideoPlayer" component={VideoPlayerScreen} />
-              <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
-              <Stack.Screen name="Subscription" component={SubscriptionScreen} />
-              <Stack.Screen name="LiveClass" component={LiveClassScreen} />
-              <Stack.Screen name="ChapterContent" component={require('./src/screens/ChapterContentScreen').default} />
-              <Stack.Screen name="VeeruTutor" component={require('./src/screens/VeeruTutorScreen').default} />
-              <Stack.Screen name="Chat" component={ChatScreen} />
+              <Stack.Screen name="Login" getComponent={() => require('./src/screens/LoginScreen').default} />
+              <Stack.Screen name="Register" getComponent={() => require('./src/screens/RegisterScreen').default} />
+              <Stack.Screen name="Setup" getComponent={() => require('./src/screens/SetupScreen').default} />
+              <Stack.Screen name="ClassSelection" getComponent={() => require('./src/screens/ClassSelectionScreen').default} />
+              <Stack.Screen name="Main" component={MainScreen} initialParams={initialUser ? { user: initialUser } : undefined} />
+              <Stack.Screen name="VideoPlayer" getComponent={() => require('./src/screens/VideoPlayerScreen').default} />
+              <Stack.Screen name="ForgotPassword" getComponent={() => require('./src/screens/ForgotPasswordScreen').default} />
+              <Stack.Screen name="Subscription" getComponent={() => require('./src/screens/SubscriptionScreen').default} />
+              <Stack.Screen name="LiveClass" getComponent={() => require('./src/screens/LiveClassScreen').default} />
+              <Stack.Screen name="ChapterContent" getComponent={() => require('./src/screens/ChapterContentScreen').default} />
+              <Stack.Screen name="VeeruTutor" getComponent={() => require('./src/screens/VeeruTutorScreen').default} />
+              <Stack.Screen name="Chat" getComponent={() => require('./src/screens/ChatScreen').default} />
 
             </Stack.Navigator>
           </NavigationContainer>

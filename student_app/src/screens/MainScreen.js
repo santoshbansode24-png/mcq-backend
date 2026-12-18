@@ -11,44 +11,53 @@ import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Import Screens
+// Eagerly load HomeScreen for instant dashboard startup; lazy-load all other screens on demand
 import HomeScreen from './HomeScreen';
-import ProfileScreen from './ProfileScreen';
 import cacheManager from '../utils/cache';
-import LeaderboardScreen from './LeaderboardScreen';
-import SubjectsScreen from './SubjectsScreen';
-import ChaptersScreen from './ChaptersScreen';
-import ChapterContentScreen from './ChapterContentScreen';
 import { SmartCacheService } from '../services/SmartCacheService';
-import PDFViewerScreen from './PDFViewerScreen';
-import NotificationsScreen from './NotificationsScreen';
-import AIScreen from './AIScreen';
-import PDFToExamScreen from './PDFToExamScreen';
 
-import HomeworkSolverScreen from './HomeworkSolverScreen';
-import EnglishMissionMapScreen from './EnglishMissionMapScreen';
-import VocabBoosterScreen from './VocabBoosterScreen';
-import VocabDashboardScreen from './VocabDashboardScreen';
-import MentalMathsScreen from './MentalMathsScreen';
-import NotesScreen from './NotesScreen';
-import FlashcardsScreen from './FlashcardsScreen';
-import QuickRevisionScreen from './QuickRevisionScreen';
-import MyExamScreen from './MyExamScreen';
-import MyExamTestScreen from './MyExamTestScreen';
-import PerformanceReportScreen from './PerformanceReportScreen';
-import ForgotPasswordScreen from './ForgotPasswordScreen';
-import ScholarshipSubjectsScreen from './ScholarshipSubjectsScreen';
-import ScholarshipChaptersScreen from './ScholarshipChaptersScreen';
-import ScholarshipSetsScreen from './ScholarshipSetsScreen';
-import WorksheetGeneratorScreen from './WorksheetGeneratorScreen';
+const screenCache = {};
+const SCREEN_LOADERS = {
+    Subjects: () => require('./SubjectsScreen').default,
+    AI: () => require('./AIScreen').default,
+    ClassUpdates: () => require('./ClassUpdatesScreen').default,
+    Profile: () => require('./ProfileScreen').default,
+    Leaderboard: () => require('./LeaderboardScreen').default,
+    Chapters: () => require('./ChaptersScreen').default,
+    ChapterContent: () => require('./ChapterContentScreen').default,
+    PDFViewer: () => require('./PDFViewerScreen').default,
+    Notifications: () => require('./NotificationsScreen').default,
+    PDFToExam: () => require('./PDFToExamScreen').default,
+    HomeworkSolver: () => require('./HomeworkSolverScreen').default,
+    EnglishMissionMap: () => require('./EnglishMissionMapScreen').default,
+    VocabBooster: () => require('./VocabBoosterScreen').default,
+    VocabDashboard: () => require('./VocabDashboardScreen').default,
+    MentalMaths: () => require('./MentalMathsScreen').default,
+    Notes: () => require('./NotesScreen').default,
+    Flashcards: () => require('./FlashcardsScreen').default,
+    QuickRevision: () => require('./QuickRevisionScreen').default,
+    MyExam: () => require('./MyExamScreen').default,
+    MyExamTest: () => require('./MyExamTestScreen').default,
+    Performance: () => require('./PerformanceReportScreen').default,
+    PerformanceReport: () => require('./PerformanceReportScreen').default,
+    ForgotPassword: () => require('./ForgotPasswordScreen').default,
+    ScholarshipSubjects: () => require('./ScholarshipSubjectsScreen').default,
+    ScholarshipChapters: () => require('./ScholarshipChaptersScreen').default,
+    ScholarshipSets: () => require('./ScholarshipSetsScreen').default,
+    WorksheetGenerator: () => require('./WorksheetGeneratorScreen').default,
+    AIPdfExam: () => require('./AIPdfExamScreen').default,
+    AIPdfWorksheet: () => require('./AIPdfWorksheetScreen').default,
+    AIPdfNotes: () => require('./AIPdfNotesScreen').default,
+    StudyPlanner: () => require('./StudyPlannerScreen').default,
+    StudyDetail: () => require('./StudyDetailScreen').default,
+};
 
-import AIPdfExamScreen from './AIPdfExamScreen';
-import AIPdfWorksheetScreen from './AIPdfWorksheetScreen';
-import AIPdfNotesScreen from './AIPdfNotesScreen';
-
-import StudyPlannerScreen from './StudyPlannerScreen';
-import StudyDetailScreen from './StudyDetailScreen';
-import ClassUpdatesScreen from './ClassUpdatesScreen';
+const getScreenComponent = (name) => {
+    if (!screenCache[name] && SCREEN_LOADERS[name]) {
+        screenCache[name] = SCREEN_LOADERS[name]();
+    }
+    return screenCache[name] || null;
+};
 
 // --- Tab Button Component ---
 const TabButton = React.memo(({ icon, label, isActive, onPress, theme }) => {
@@ -130,7 +139,10 @@ const MainScreen = ({ navigation: parentNavigation, route }) => {
                 if (savedHistory) {
                     const parsed = JSON.parse(savedHistory);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        setHistoryStack(parsed);
+                        const isAlreadyHome = parsed.length === 1 && parsed[0]?.screen === 'Home';
+                        if (!isAlreadyHome) {
+                            setHistoryStack(parsed);
+                        }
                     }
                 }
             } catch (e) {
@@ -210,17 +222,19 @@ const MainScreen = ({ navigation: parentNavigation, route }) => {
                             return prev;
                         });
 
-                        // Register push notifications once per user session
+                        // Register push notifications once per user session (deferred to avoid startup lag)
                         if (pushRegisteredForUserRef.current !== parsedUser.user_id) {
                             pushRegisteredForUserRef.current = parsedUser.user_id;
-                            try {
-                                const { registerForPushNotificationsAsync } = require('../utils/pushNotificationHelper');
-                                registerForPushNotificationsAsync(parsedUser.user_id).catch(err => {
-                                    console.log('[PushRegister] Async error:', err);
-                                });
-                            } catch (pushErr) {
-                                console.log('[PushRegister] Failed to invoke push registration:', pushErr.message);
-                            }
+                            setTimeout(() => {
+                                try {
+                                    const { registerForPushNotificationsAsync } = require('../utils/pushNotificationHelper');
+                                    registerForPushNotificationsAsync(parsedUser.user_id).catch(err => {
+                                        console.log('[PushRegister] Async error:', err);
+                                    });
+                                } catch (pushErr) {
+                                    console.log('[PushRegister] Failed to invoke push registration:', pushErr.message);
+                                }
+                            }, 1500);
                         }
                     }
                 }
@@ -394,40 +408,13 @@ const MainScreen = ({ navigation: parentNavigation, route }) => {
     const isRootTabView = ['Home', 'Subjects', 'AI', 'ClassUpdates'].includes(currentView);
 
     const renderContent = () => {
-        switch (currentView) {
-            case 'PDFToExam': return <PDFToExamScreen {...commonProps} />;
-            case 'Profile': return <ProfileScreen {...commonProps} />;
-            case 'Leaderboard': return <LeaderboardScreen {...commonProps} />;
-            case 'Notifications': return <NotificationsScreen {...commonProps} />;
-            case 'Chapters': return <ChaptersScreen {...commonProps} />;
-            case 'ChapterContent': return <ChapterContentScreen {...commonProps} />;
-            case 'PDFViewer': return <PDFViewerScreen {...commonProps} />;
-            case 'Notes': return <NotesScreen {...commonProps} />;
-
-            case 'HomeworkSolver': return <HomeworkSolverScreen {...commonProps} />;
-            case 'EnglishMissionMap': return <EnglishMissionMapScreen {...commonProps} />;
-            case 'VocabDashboard': return <VocabDashboardScreen {...commonProps} />;
-            case 'VocabBooster': return <VocabBoosterScreen {...commonProps} />;
-            case 'MentalMaths': return <MentalMathsScreen {...commonProps} />;
-            case 'Flashcards': return <FlashcardsScreen {...commonProps} />;
-            case 'QuickRevision': return <QuickRevisionScreen {...commonProps} />;
-            case 'MyExam': return <MyExamScreen {...commonProps} />;
-            case 'MyExamTest': return <MyExamTestScreen {...commonProps} />;
-            case 'Performance': return <PerformanceReportScreen {...commonProps} />;
-            case 'PerformanceReport': return <PerformanceReportScreen {...commonProps} />;
-            case 'ForgotPassword': return <ForgotPasswordScreen {...commonProps} />;
-            case 'ScholarshipSubjects': return <ScholarshipSubjectsScreen {...commonProps} />;
-            case 'ScholarshipChapters': return <ScholarshipChaptersScreen {...commonProps} />;
-            case 'ScholarshipSets': return <ScholarshipSetsScreen {...commonProps} />;
-            case 'WorksheetGenerator': return <WorksheetGeneratorScreen {...commonProps} />;
-            case 'StudyPlanner': return <StudyPlannerScreen {...commonProps} />;
-            case 'AIPdfExam': return <AIPdfExamScreen {...commonProps} />;
-            case 'AIPdfWorksheet': return <AIPdfWorksheetScreen {...commonProps} />;
-            case 'StudyDetail': return <StudyDetailScreen {...commonProps} />;
-            case 'AIPdfNotes': return <AIPdfNotesScreen {...commonProps} />;
-            default: return null;
-        }
+        const ScreenComponent = getScreenComponent(currentView);
+        return ScreenComponent ? <ScreenComponent {...commonProps} /> : null;
     };
+
+    const SubjectsTabScreen = mountedTabs.Subjects ? getScreenComponent('Subjects') : null;
+    const AITabScreen = mountedTabs.AI ? getScreenComponent('AI') : null;
+    const ClassUpdatesTabScreen = mountedTabs.ClassUpdates ? getScreenComponent('ClassUpdates') : null;
 
     const tabs = [
         { key: 'Home', icon: 'home', label: t('home') },
@@ -447,19 +434,19 @@ const MainScreen = ({ navigation: parentNavigation, route }) => {
                             <HomeScreen {...rootTabProps} />
                         </View>
                     )}
-                    {mountedTabs.Subjects && (
+                    {SubjectsTabScreen && (
                         <View style={{ flex: 1, display: currentView === 'Subjects' ? 'flex' : 'none' }}>
-                            <SubjectsScreen {...rootTabProps} />
+                            <SubjectsTabScreen {...rootTabProps} />
                         </View>
                     )}
-                    {mountedTabs.AI && (
+                    {AITabScreen && (
                         <View style={{ flex: 1, display: currentView === 'AI' ? 'flex' : 'none' }}>
-                            <AIScreen {...rootTabProps} />
+                            <AITabScreen {...rootTabProps} />
                         </View>
                     )}
-                    {mountedTabs.ClassUpdates && (
+                    {ClassUpdatesTabScreen && (
                         <View style={{ flex: 1, display: currentView === 'ClassUpdates' ? 'flex' : 'none' }}>
-                            <ClassUpdatesScreen {...rootTabProps} />
+                            <ClassUpdatesTabScreen {...rootTabProps} />
                         </View>
                     )}
                     {!isRootTabView && (

@@ -39,28 +39,15 @@ const SUBJECT_GRADIENTS = [
     ['#7c3aed', '#a78bfa'], // Violet
 ];
 
-const SkeletonItem = () => {
-    const opacity = useRef(new Animated.Value(0.3)).current;
-
-    useEffect(() => {
-        Animated.loop(
-            Animated.sequence([
-                Animated.timing(opacity, { toValue: 1, duration: 800, useNativeDriver: true }),
-                Animated.timing(opacity, { toValue: 0.3, duration: 800, useNativeDriver: true })
-            ])
-        ).start();
-    }, []);
-
-    return (
-        <Animated.View style={[styles.subjectCardGlossy, { opacity, backgroundColor: '#e2e8f0', borderWidth: 0, shadowOpacity: 0, elevation: 0 }]}>
-            <View style={[styles.subjectIcon3D, { backgroundColor: '#cbd5e1', borderColor: 'transparent' }]} />
-            <View style={{ flex: 1, marginLeft: 16 }}>
-                <View style={{ height: 16, backgroundColor: '#cbd5e1', borderRadius: 4, width: '60%', marginBottom: 8 }} />
-                <View style={{ height: 12, backgroundColor: '#cbd5e1', borderRadius: 4, width: '40%' }} />
-            </View>
-        </Animated.View>
-    );
-};
+const SkeletonItem = React.memo(() => (
+    <View style={[styles.subjectCardGlossy, { backgroundColor: '#e2e8f0', borderWidth: 0, shadowOpacity: 0, elevation: 0, opacity: 0.7 }]}>
+        <View style={[styles.subjectIcon3D, { backgroundColor: '#cbd5e1', borderColor: 'transparent' }]} />
+        <View style={{ flex: 1, marginLeft: 16 }}>
+            <View style={{ height: 16, backgroundColor: '#cbd5e1', borderRadius: 4, width: '60%', marginBottom: 8 }} />
+            <View style={{ height: 12, backgroundColor: '#cbd5e1', borderRadius: 4, width: '40%' }} />
+        </View>
+    </View>
+));
 // ── ListHeader must be defined OUTSIDE the component so React doesn't
 // unmount/remount it on every re-render (was a major perf issue).
 // --- Optimized Sub-Components ---
@@ -402,6 +389,7 @@ const HomeScreen = ({ user, navigation, route }) => {
     const [itemsLeft, setItemsLeft] = useState(0);
     const [isFullySynced, setIsFullySynced] = useState(false);
     const [hasUpdate, setHasUpdate] = useState(false);
+    const [pendingServerVersion, setPendingServerVersion] = useState(null);
     const [activeLiveExam, setActiveLiveExam] = useState(null);
     const [activeLiveClass, setActiveLiveClass] = useState(null);
     const glowAnim = useRef(new Animated.Value(0)).current;
@@ -412,6 +400,13 @@ const HomeScreen = ({ user, navigation, route }) => {
     const loadPerformanceSummary = useCallback(async (force = false) => {
         const uid = user?.user_id || user?.id;
         if (!uid) return;
+        const cacheKey = `perf_summary_${uid}`;
+        if (!force) {
+            const cached = await dataCache.get(cacheKey, 'performance').catch(() => null);
+            if (cached) {
+                setPerfSummary(cached);
+            }
+        }
         const now = Date.now();
         if (!force && now - lastPerfLoadTime.current < 60000) return;
         lastPerfLoadTime.current = now;
@@ -419,6 +414,7 @@ const HomeScreen = ({ user, navigation, route }) => {
             const res = await axios.get(`${API_URL}/get_student_performance.php?user_id=${uid}`, { timeout: 6000 });
             if (res.data?.status === 'success' && res.data.data?.summary) {
                 setPerfSummary(res.data.data.summary);
+                dataCache.set(cacheKey, res.data.data.summary, 'performance').catch(() => {});
             }
         } catch (e) {
             // Non-blocking
@@ -466,9 +462,13 @@ const HomeScreen = ({ user, navigation, route }) => {
             }
         };
 
-        checkExam(); // Check immediately
+        // Defer initial live-event check briefly so Dashboard UI + cached subjects render first
+        const initialTimer = setTimeout(checkExam, 800);
         const interval = setInterval(checkExam, 60000); // Poll every 60 seconds
-        return () => clearInterval(interval);
+        return () => {
+            clearTimeout(initialTimer);
+            clearInterval(interval);
+        };
     }, [classId]);
 
 
@@ -562,56 +562,69 @@ const HomeScreen = ({ user, navigation, route }) => {
     const lastLoadTime = useRef(0);
     const lastVersionCheckTime = useRef(0);
     const lastLoadedClassId = useRef(classId);
+    const subjectsCountRef = useRef(0);
+    subjectsCountRef.current = subjects.length;
 
     useFocusEffect(
         useCallback(() => {
-            const task = InteractionManager.runAfterInteractions(() => {
-                if (classId) {
-                    const now = Date.now();
-                    const isNewClass = classId !== lastLoadedClassId.current;
-                    
-                    // If classId changed, always force load subjects immediately
-                    if (isNewClass || subjects.length === 0 || now - lastLoadTime.current > 120000) {
-                        loadSubjects(isNewClass);
-                        lastLoadTime.current = now;
-                        lastLoadedClassId.current = classId;
-                    }
-                    
-                    // Throttle version checks to once every 5 minutes (300,000 ms) instead of on every screen focus
-                    if (now - lastVersionCheckTime.current > 300000) {
-                        checkVersion();
-                        lastVersionCheckTime.current = now;
-                    }
+            let versionTimer;
+            if (classId) {
+                const now = Date.now();
+                const isNewClass = classId !== lastLoadedClassId.current;
+
+                // Load immediately (uses local dataCache first, no InteractionManager delay)
+                if (isNewClass || subjectsCountRef.current === 0 || now - lastLoadTime.current > 120000) {
+                    loadSubjects(isNewClass);
+                    lastLoadTime.current = now;
+                    lastLoadedClassId.current = classId;
                 }
-            });
-            return () => task.cancel();
-        }, [classId, subjects.length])
+
+                // Defer version check so it doesn't compete with initial dashboard mount
+                if (now - lastVersionCheckTime.current > 300000) {
+                    lastVersionCheckTime.current = now;
+                    versionTimer = setTimeout(() => {
+                        checkVersion();
+                    }, 1500);
+                }
+            }
+            return () => {
+                if (versionTimer) clearTimeout(versionTimer);
+            };
+        }, [classId])
     );
 
     const loadSubjects = async (forceRefresh = false) => {
-        // Only show loading spinner if we don't have any subjects rendered yet
-        if (subjects.length === 0) {
+        const extractSubjects = (res) => {
+            if (!res) return [];
+            if (res.status === 'success' && Array.isArray(res.data)) return res.data;
+            if (Array.isArray(res)) return res;
+            if (Array.isArray(res.data)) return res.data;
+            return [];
+        };
+
+        // Stale-while-revalidate: render cached subjects immediately even if TTL expired
+        let showedCached = false;
+        if (!forceRefresh && subjectsCountRef.current === 0 && classId) {
+            const stale = await dataCache.getStale(`subjects_${classId}`).catch(() => null);
+            const staleSubjects = extractSubjects(stale);
+            if (staleSubjects.length > 0) {
+                setSubjects(staleSubjects);
+                showedCached = true;
+            }
+        }
+
+        // Only show loading skeleton if we don't have any subjects rendered yet
+        if (subjectsCountRef.current === 0 && !showedCached) {
             setLoading(true);
         }
 
         try {
             const response = await fetchSubjects(classId, forceRefresh);
-            let subjectData = [];
-            
-            if (response) {
-                if (response.status === 'success' && Array.isArray(response.data)) {
-                    subjectData = response.data;
-                } else if (Array.isArray(response)) {
-                    subjectData = response;
-                } else if (Array.isArray(response.data)) {
-                    subjectData = response.data;
-                }
-            }
-
+            const subjectData = extractSubjects(response);
             setSubjects(subjectData);
         } catch (error) {
             console.log('[Home] Failed to load subjects:', error);
-            if (subjects.length === 0) {
+            if (subjectsCountRef.current === 0 && !showedCached) {
                 Alert.alert('Connection Error', 'Could not load subjects. Please check your internet connection.');
             }
         } finally {
@@ -799,20 +812,20 @@ const HomeScreen = ({ user, navigation, route }) => {
                     refreshControl={
                         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.primary]} tintColor={theme.primary} />
                     }
-                    ListEmptyComponent={(!loading || subjects.length > 0) && subjects.length === 0 && (
-                        <View style={styles.emptyContainer}>
-                            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>{t('noSubjects')}</Text>
-                        </View>
-                    )}
+                    ListEmptyComponent={
+                        loading && !refreshing ? (
+                            <View>
+                                {[1, 2, 3, 4].map(i => <SkeletonItem key={i} />)}
+                            </View>
+                        ) : (
+                            <View style={styles.emptyContainer}>
+                                <Text style={[styles.emptyText, { color: theme.textSecondary }]}>{t('noSubjects')}</Text>
+                            </View>
+                        )
+                    }
                     ListFooterComponent={<View style={{ height: 40 }} />}
                 />
             </View>
-
-            {loading && subjects.length === 0 && !refreshing && (
-                <View style={[styles.scrollPadding, { marginTop: -20 }]}>
-                    {[1, 2, 3, 4].map(i => <SkeletonItem key={i} />)}
-                </View>
-            )}
         </View>
     );
 };

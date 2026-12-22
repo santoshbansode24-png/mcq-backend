@@ -73,7 +73,12 @@ $chapters = $chaptersStmt->fetchAll(PDO::FETCH_ASSOC);
         .card h2 { font-size: 18px; margin-bottom: 6px; color: #111827; }
         .sub { font-size: 13px; color: #6b7280; margin-bottom: 18px; line-height: 1.5; }
         label { display: block; font-size: 13px; font-weight: 600; margin-top: 14px; margin-bottom: 6px; color: #374151; }
-        select, input[type="file"] { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; background: #fff; }
+        select, input[type="file"], textarea { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; background: #fff; box-sizing: border-box; }
+        textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; min-height: 170px; resize: vertical; }
+        .tab-bar { display: flex; gap: 8px; margin: 16px 0 4px; background: #f3f4f6; padding: 4px; border-radius: 10px; }
+        .tab-btn { flex: 1; padding: 9px 10px; border: none; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #4b5563; }
+        .tab-btn.active { background: #fff; color: #4f46e5; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+        .btn-outline { margin-top: 10px; width: 100%; padding: 10px; border: 1px dashed #4f46e5; border-radius: 10px; background: #eef2ff; color: #4338ca; font-size: 13px; font-weight: 700; cursor: pointer; }
         .check-row { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 13px; font-weight: 600; color: #374151; }
         .btn { margin-top: 20px; width: 100%; padding: 13px; border: none; border-radius: 10px; background: linear-gradient(135deg, #4f46e5, #6366f1); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
         .btn:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -109,31 +114,60 @@ $chapters = $chaptersStmt->fetchAll(PDO::FETCH_ASSOC);
 
     <div class="wrap">
         <div class="card">
-            <span class="info-pill">All 3 Voices: Marathi (Default) • Hindi • English</span>
-            <h2>Upload Chapter PDF &amp; Generate Voices</h2>
+            <span class="info-pill">Sarvam AI Voices: Marathi (Default) • Hindi • English</span>
+            <h2>Add Chapter Voice Lesson</h2>
             <p class="sub">
-                Upload a chapter PDF in <strong>English, Marathi, or Hindi</strong>. Veeru will extract the full chapter and automatically generate <strong>all 3 voices (Marathi, Hindi, English)</strong> while keeping all technical &amp; scientific terms in English.
+                Select Class, Subject &amp; Chapter below, then either <strong>Paste JSON Script</strong> (generated for free via ChatGPT / Gemini Web) or upload a PDF directly.
             </p>
 
-            <form id="tutorPdfForm">
-                <label for="classSelect">1. Select Class</label>
-                <select id="classSelect" required>
-                    <option value="">-- Select Class --</option>
-                    <?php foreach ($classes as $c): ?>
-                        <option value="<?php echo $c['class_id']; ?>"><?php echo htmlspecialchars($c['class_name']); ?></option>
-                    <?php endforeach; ?>
+            <label for="classSelect">1. Select Class</label>
+            <select id="classSelect" required>
+                <option value="">-- Select Class --</option>
+                <?php foreach ($classes as $c): ?>
+                    <option value="<?php echo $c['class_id']; ?>"><?php echo htmlspecialchars($c['class_name']); ?></option>
+                <?php endforeach; ?>
+            </select>
+
+            <label for="subjectSelect">2. Select Subject</label>
+            <select id="subjectSelect" required disabled>
+                <option value="">-- Select Subject --</option>
+            </select>
+
+            <label for="chapterSelect">3. Select Chapter</label>
+            <select id="chapterSelect" required disabled>
+                <option value="">-- Select Chapter --</option>
+            </select>
+
+            <div class="tab-bar">
+                <button type="button" class="tab-btn active" id="tabJsonBtn">📋 Paste JSON Script (Free)</button>
+                <button type="button" class="tab-btn" id="tabPdfBtn">📄 Upload PDF (Gemini API)</button>
+            </div>
+
+            <!-- TAB 1: Paste JSON Script (Free via ChatGPT / Gemini Web) -->
+            <form id="tutorJsonForm">
+                <label for="jsonLang">4. JSON Language</label>
+                <select id="jsonLang" name="language">
+                    <option value="all">All 3 Languages (MR + HI + EN JSON)</option>
+                    <option value="mr">Marathi Only (mr)</option>
+                    <option value="hi">Hindi Only (hi)</option>
+                    <option value="en">English Only (en)</option>
                 </select>
 
-                <label for="subjectSelect">2. Select Subject</label>
-                <select id="subjectSelect" required disabled>
-                    <option value="">-- Select Subject --</option>
-                </select>
+                <button type="button" id="copyPromptBtn" class="btn-outline">📋 Copy Prompt for ChatGPT / Gemini Web (₹0)</button>
 
-                <label for="chapterSelect">3. Select Chapter</label>
-                <select id="chapterSelect" name="chapter_id" required disabled>
-                    <option value="">-- Select Chapter --</option>
-                </select>
+                <label for="jsonPayload">5. Paste JSON Script Here</label>
+                <textarea id="jsonPayload" name="json_payload" placeholder='Paste JSON output from ChatGPT or Gemini Web here...' required></textarea>
 
+                <div class="check-row">
+                    <input type="checkbox" id="genAudioJson" name="generate_audio" value="1" checked>
+                    <label for="genAudioJson" style="margin:0;">Generate Sarvam AI Voice Audio (.mp3)</label>
+                </div>
+
+                <button type="submit" id="submitJsonBtn" class="btn">💾 Save Script &amp; Generate Voice</button>
+            </form>
+
+            <!-- TAB 2: Upload Chapter PDF -->
+            <form id="tutorPdfForm" style="display:none;">
                 <label for="pdfLang">4. Source PDF Language</label>
                 <select id="pdfLang" name="pdf_language">
                     <option value="auto">Auto-Detect (English / Marathi / Hindi)</option>
@@ -147,7 +181,7 @@ $chapters = $chaptersStmt->fetchAll(PDO::FETCH_ASSOC);
 
                 <div class="check-row">
                     <input type="checkbox" id="genAudio" name="generate_audio" value="1" checked>
-                    <label for="genAudio" style="margin:0;">Generate Gemini 2.5 Flash TTS Audio for Marathi, Hindi &amp; English</label>
+                    <label for="genAudio" style="margin:0;">Generate Voice Audio for Marathi, Hindi &amp; English</label>
                 </div>
 
                 <button type="submit" id="submitBtn" class="btn">🚀 Extract PDF &amp; Generate All 3 Voices</button>
@@ -184,8 +218,49 @@ $chapters = $chaptersStmt->fetchAll(PDO::FETCH_ASSOC);
         const chapSel = document.getElementById('chapterSelect');
         const statusBody = document.getElementById('chapterStatusBody');
         const form = document.getElementById('tutorPdfForm');
+        const jsonForm = document.getElementById('tutorJsonForm');
         const submitBtn = document.getElementById('submitBtn');
+        const submitJsonBtn = document.getElementById('submitJsonBtn');
         const statusBox = document.getElementById('statusBox');
+        const tabJsonBtn = document.getElementById('tabJsonBtn');
+        const tabPdfBtn = document.getElementById('tabPdfBtn');
+        const copyPromptBtn = document.getElementById('copyPromptBtn');
+
+        tabJsonBtn.addEventListener('click', () => {
+            tabJsonBtn.classList.add('active');
+            tabPdfBtn.classList.remove('active');
+            jsonForm.style.display = 'block';
+            form.style.display = 'none';
+            statusBox.className = 'status-box';
+        });
+
+        tabPdfBtn.addEventListener('click', () => {
+            tabPdfBtn.classList.add('active');
+            tabJsonBtn.classList.remove('active');
+            form.style.display = 'block';
+            jsonForm.style.display = 'none';
+            statusBox.className = 'status-box';
+        });
+
+        copyPromptBtn.addEventListener('click', async () => {
+            const chapName = chapSel.options[chapSel.selectedIndex]?.text || 'this chapter';
+            const langChoice = document.getElementById('jsonLang').value;
+            const singleLangName = langChoice === 'hi' ? 'Hindi' : (langChoice === 'en' ? 'English' : 'Marathi');
+
+            const promptText = langChoice === 'all'
+                ? `You are 'Veeru', a warm Indian school AI Tutor (Grades 1-10). Read the attached Chapter PDF ("${chapName}") and generate spoken voice scripts in ALL 3 languages: Marathi ("mr"), Hindi ("hi"), and English ("en").\n\nRULES:\n- Keep ALL scientific, mathematical, and textbook technical terms in English.\n- Pure spoken style: ZERO markdown, NO bullets, NO asterisks (*), NO hashtags (#), NO emojis. Use commas and ellipses (...) for natural breathing pauses.\n- full_topics: topic_index 0 (Intro, 3-4 sentences), topic_index 1..N (3-5 micro-topics of 80-110 words each with 1 Indian daily-life example + 1 recall_question), topic_index 99 (Final Summary, 140-180 words).\n- short_recall: 1 crisp 150-220 word summary + 2 rapid-fire recall questions.\n\nReturn ONLY valid JSON matching:\n{\n  "mr": { "full_topics": [{"topic_index":0,"title":"...","key_terms":["..."],"script_text":"...","recall_question":""}], "short_recall": {"title":"Quick Revision","key_terms":["..."],"script_text":"...","recall_question":"..."} },\n  "hi": { "full_topics": [...], "short_recall": {...} },\n  "en": { "full_topics": [...], "short_recall": {...} }\n}`
+                : `You are 'Veeru', a warm Indian school AI Tutor (Grades 1-10). Read the attached Chapter PDF ("${chapName}") and generate spoken voice scripts in ${singleLangName}.\n\nRULES:\n- Keep ALL scientific, mathematical, and textbook technical terms in English.\n- Pure spoken style: ZERO markdown, NO bullets, NO asterisks (*), NO hashtags (#), NO emojis. Use commas and ellipses (...) for natural breathing pauses.\n- full_topics: topic_index 0 (Intro, 3-4 sentences), topic_index 1..N (3-5 micro-topics of 80-110 words each with 1 Indian daily-life example + 1 recall_question), topic_index 99 (Final Summary, 140-180 words).\n- short_recall: 1 crisp 150-220 word summary + 2 rapid-fire recall questions.\n\nReturn ONLY valid JSON matching:\n{\n  "full_topics": [{"topic_index":0,"title":"...","key_terms":["..."],"script_text":"...","recall_question":""}],\n  "short_recall": {"title":"Quick Revision","key_terms":["..."],"script_text":"...","recall_question":"..."}\n}`;
+
+            try {
+                await navigator.clipboard.writeText(promptText);
+                copyPromptBtn.textContent = '✅ Prompt Copied! Paste in ChatGPT / Gemini + Upload PDF';
+                setTimeout(() => {
+                    copyPromptBtn.textContent = '📋 Copy Prompt for ChatGPT / Gemini Web (₹0)';
+                }, 3000);
+            } catch (err) {
+                alert(promptText);
+            }
+        });
 
         classSel.addEventListener('change', () => {
             const cid = classSel.value;
@@ -231,13 +306,61 @@ $chapters = $chaptersStmt->fetchAll(PDO::FETCH_ASSOC);
             chapSel.disabled = false;
         });
 
+        jsonForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!chapSel.value) {
+                alert('Please select Class, Subject, and Chapter first.');
+                return;
+            }
+            submitJsonBtn.disabled = true;
+            statusBox.className = 'status-box status-load';
+            statusBox.innerHTML = '⏳ Saving script &amp; generating Sarvam AI voices... Please wait.';
+
+            const fd = new FormData(jsonForm);
+            fd.set('chapter_id', chapSel.value);
+            if (!document.getElementById('genAudioJson').checked) {
+                fd.set('generate_audio', '0');
+            }
+
+            try {
+                const res = await fetch('../api/admin_import_tutor_json.php', {
+                    method: 'POST',
+                    body: fd
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    const s = data.summary || {};
+                    statusBox.className = 'status-box status-ok';
+                    statusBox.innerHTML = `
+                        <strong>✅ ${data.message}</strong><br><br>
+                        • <strong>Marathi (MR):</strong> ${s.mr?.topics_saved || 0} topics, ${s.mr?.audio_generated || 0} audio files<br>
+                        • <strong>Hindi (HI):</strong> ${s.hi?.topics_saved || 0} topics, ${s.hi?.audio_generated || 0} audio files<br>
+                        • <strong>English (EN):</strong> ${s.en?.topics_saved || 0} topics, ${s.en?.audio_generated || 0} audio files<br><br>
+                        Refresh the page to see updated table counts!
+                    `;
+                } else {
+                    throw new Error(data.message || 'Unknown error');
+                }
+            } catch (err) {
+                statusBox.className = 'status-box status-err';
+                statusBox.textContent = '❌ Error: ' + err.message;
+            } finally {
+                submitJsonBtn.disabled = false;
+            }
+        });
+
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (!chapSel.value) {
+                alert('Please select Class, Subject, and Chapter first.');
+                return;
+            }
             submitBtn.disabled = true;
             statusBox.className = 'status-box status-load';
-            statusBox.innerHTML = '⏳ Reading PDF and generating Marathi, Hindi &amp; English scripts + Gemini voices... This may take 30–90 seconds. Please wait.';
+            statusBox.innerHTML = '⏳ Reading PDF and generating Marathi, Hindi &amp; English scripts + voices... This may take 30–90 seconds. Please wait.';
 
             const fd = new FormData(form);
+            fd.set('chapter_id', chapSel.value);
             if (!document.getElementById('genAudio').checked) {
                 fd.set('generate_audio', '0');
             }

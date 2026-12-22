@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
     View,
@@ -17,6 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { fetchSubjects } from '../api/subjects';
 import { useTheme } from '../context/ThemeContext';
+import { dataCache } from '../utils/dataCache';
 
 const getSubjectIcon = (name) => {
     const lowerName = name.toLowerCase();
@@ -50,34 +51,61 @@ const SubjectsScreen = ({ user, navigation }) => {
     const [subjects, setSubjects] = useState([]);
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
+    const subjectsCountRef = useRef(0);
+    subjectsCountRef.current = subjects.length;
+    const lastLoadTimeRef = useRef(0);
+    const lastClassIdRef = useRef(classId);
 
-
-
-    // ... inside SubjectsScreen
     useFocusEffect(
         useCallback(() => {
-            if (classId) loadSubjects();
+            if (!classId) return;
+            const now = Date.now();
+            const classChanged = lastClassIdRef.current !== classId;
+            if (classChanged || subjectsCountRef.current === 0 || now - lastLoadTimeRef.current > 60000) {
+                lastClassIdRef.current = classId;
+                lastLoadTimeRef.current = now;
+                loadSubjects(classChanged);
+            }
         }, [classId])
     );
 
     const loadSubjects = async (forceRefresh = false) => {
+        const extract = (res) => {
+            if (!res) return [];
+            if (res.status === 'success' && Array.isArray(res.data)) return res.data;
+            if (Array.isArray(res)) return res;
+            if (Array.isArray(res.data)) return res.data;
+            return [];
+        };
+
+        let showedCached = false;
+        if (!forceRefresh && subjectsCountRef.current === 0 && classId) {
+            const stale = await dataCache.getStale(`subjects_${classId}`).catch(() => null);
+            const staleList = extract(stale);
+            if (staleList.length > 0) {
+                setSubjects(staleList);
+                showedCached = true;
+            }
+        }
+
         if (forceRefresh) {
             setRefreshing(true);
-        } else {
+        } else if (subjectsCountRef.current === 0 && !showedCached) {
             setLoading(true);
         }
 
         try {
             const response = await fetchSubjects(classId, forceRefresh);
-            if (response.status === 'success') {
-                setSubjects(response.data || []);
-            } else if (Array.isArray(response)) {
-                setSubjects(response);
-            } else if (response.message !== 'No subjects found for this class' && response.message !== 'No class selected') {
-                Alert.alert('Error', response.message || 'Failed to load subjects');
+            const list = extract(response);
+            if (list.length > 0 || response?.status === 'success' || Array.isArray(response)) {
+                setSubjects(list);
+            } else if (response?.message !== 'No subjects found for this class' && response?.message !== 'No class selected') {
+                Alert.alert('Error', response?.message || 'Failed to load subjects');
             }
         } catch (error) {
-            Alert.alert('Error', 'Failed to load subjects. Please check your network connection.');
+            if (subjectsCountRef.current === 0 && !showedCached) {
+                Alert.alert('Error', 'Failed to load subjects. Please check your network connection.');
+            }
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -103,10 +131,7 @@ const SubjectsScreen = ({ user, navigation }) => {
                     style={styles.subjectTileGlossy}
                 >
                     {/* Glassy Overlay */}
-                    <LinearGradient
-                        colors={['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)']}
-                        style={styles.glossyOverlayTile}
-                    />
+                    <View style={[styles.glossyOverlayTile, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />
 
                     <View style={styles.subjectIcon3D}>
                         <Text style={styles.subjectEmoji}>{getSubjectIcon(item.subject_name)}</Text>

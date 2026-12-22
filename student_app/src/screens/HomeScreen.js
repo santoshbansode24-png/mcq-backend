@@ -120,10 +120,7 @@ const HomeBoosterGrid = React.memo(({ t, navigation }) => (
             <TouchableOpacity style={[styles.gridItem, { marginRight: 6 }]} onPress={() => navigation.navigate('VocabDashboard')}>
                 <LinearGradient colors={['#FF82A9', '#E11D48']} style={styles.gridGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
                     {/* Glossy Overlay */}
-                    <LinearGradient
-                        colors={['rgba(255,255,255,0.4)', 'rgba(255,255,255,0)']}
-                        style={styles.glossyOverlay}
-                    />
+                    <View style={[styles.glossyOverlay, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />
                     <MaterialCommunityIcons name="book-open" size={32} color="white" style={{ marginBottom: 8, zIndex: 1 }} />
                     <Text style={[styles.gridTitle, { zIndex: 1 }]}>{t('vocab')}</Text>
                 </LinearGradient>
@@ -131,10 +128,7 @@ const HomeBoosterGrid = React.memo(({ t, navigation }) => (
             <TouchableOpacity style={[styles.gridItem, { marginLeft: 6 }]} onPress={() => navigation.navigate('MentalMaths')}>
                 <LinearGradient colors={['#FF9E49', '#FF4E50']} style={styles.gridGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
                     {/* Glossy Overlay */}
-                    <LinearGradient
-                        colors={['rgba(255,255,255,0.4)', 'rgba(255,255,255,0)']}
-                        style={styles.glossyOverlay}
-                    />
+                    <View style={[styles.glossyOverlay, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />
                     <MaterialCommunityIcons name="brain" size={32} color="white" style={{ marginBottom: 8, zIndex: 1 }} />
                     <Text style={[styles.gridTitle, { zIndex: 1 }]}>Mental Maths</Text>
                 </LinearGradient>
@@ -144,10 +138,7 @@ const HomeBoosterGrid = React.memo(({ t, navigation }) => (
             <TouchableOpacity style={[styles.gridItem, { marginRight: 6 }]} onPress={() => navigation.navigate('MyExam')}>
                 <LinearGradient colors={['#00FFB0', '#0072FF']} style={styles.gridGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
                     {/* Glossy Overlay */}
-                    <LinearGradient
-                        colors={['rgba(255,255,255,0.4)', 'rgba(255,255,255,0)']}
-                        style={styles.glossyOverlay}
-                    />
+                    <View style={[styles.glossyOverlay, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />
                     <MaterialCommunityIcons name="file-document-edit" size={32} color="white" style={{ marginBottom: 8, zIndex: 1 }} />
                     <Text style={[styles.gridTitle, { zIndex: 1 }]}>{t('myExam')}</Text>
                 </LinearGradient>
@@ -155,10 +146,7 @@ const HomeBoosterGrid = React.memo(({ t, navigation }) => (
             <TouchableOpacity style={[styles.gridItem, { marginLeft: 6 }]} onPress={() => navigation.navigate('WorksheetGenerator')}>
                 <LinearGradient colors={['#E064EC', '#7F00FF']} style={styles.gridGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
                     {/* Glossy Overlay */}
-                    <LinearGradient
-                        colors={['rgba(255,255,255,0.4)', 'rgba(255,255,255,0)']}
-                        style={styles.glossyOverlay}
-                    />
+                    <View style={[styles.glossyOverlay, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />
                     <MaterialCommunityIcons name="printer" size={32} color="white" style={{ marginBottom: 8, zIndex: 1 }} />
                     <Text style={[styles.gridTitle, { zIndex: 1 }]}>Worksheet</Text>
                 </LinearGradient>
@@ -171,10 +159,7 @@ const HomeBanner = React.memo(({ colors, title, subtitle, icon, onPress, iconIsT
     <TouchableOpacity style={styles.fullWidthCard} onPress={onPress}>
         <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.bannerGradient}>
             {/* Glossy Overlay */}
-            <LinearGradient
-                colors={['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)']}
-                style={styles.glossyOverlay}
-            />
+            <View style={[styles.glossyOverlay, { backgroundColor: 'rgba(255,255,255,0.12)' }]} />
             <View style={[styles.bannerContent, { zIndex: 1 }]}>
                 <View style={{ flex: 1 }}>
                     <Text style={styles.bannerTitle}>{title}</Text>
@@ -203,10 +188,7 @@ const HomePerformanceCard = React.memo(({ perfSummary, onPress, isDarkMode }) =>
                 style={styles.perfCardGradient}
             >
                 {/* Glossy Overlay */}
-                <LinearGradient
-                    colors={['rgba(255,255,255,0.3)', 'rgba(255,255,255,0.03)']}
-                    style={styles.glossyOverlay}
-                />
+                <View style={[styles.glossyOverlay, { backgroundColor: 'rgba(255,255,255,0.12)' }]} />
 
                 {/* Header */}
                 <View style={styles.perfHeaderRow}>
@@ -685,10 +667,7 @@ const HomeScreen = ({ user, navigation, route }) => {
                     style={styles.subjectCardGlossy}
                 >
                     {/* Glassy Overlay */}
-                    <LinearGradient
-                        colors={['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)']}
-                        style={styles.glossyOverlaySubject}
-                    />
+                    <View style={[styles.glossyOverlaySubject, { backgroundColor: 'rgba(255,255,255,0.12)' }]} />
 
                     <View style={styles.subjectIcon3D}>
                         <Text style={styles.subjectEmoji}>{getSubjectIcon(item.subject_name)}</Text>
@@ -808,7 +787,7 @@ const HomeScreen = ({ user, navigation, route }) => {
                     initialNumToRender={8}
                     maxToRenderPerBatch={4}
                     windowSize={5}
-                    removeClippedSubviews={true}
+                    removeClippedSubviews={false}
                     refreshControl={
                         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.primary]} tintColor={theme.primary} />
                     }

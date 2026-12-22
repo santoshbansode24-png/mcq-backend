@@ -19,11 +19,13 @@ import { fetchChapterProgress } from '../api/chapterProgress';
 import { useTheme } from '../context/ThemeContext';
 import { fonts } from '../styles/typography';
 import { SmartCacheService } from '../services/SmartCacheService';
+import { dataCache } from '../utils/dataCache';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { rs, rsv } from '../utils/responsive';
 
 // Neon Accent Colors for Chapters
 const CHAPTER_ACCENTS = ['#00F5FF', '#BF00FF', '#39FF14', '#FF007F', '#FFF01F', '#FF4D00'];
+const DEFAULT_PROGRESS = { status: 'not_started' };
 
 const ChaptersScreen = ({ navigation, route, user }) => {
     const { theme, isDarkMode } = useTheme();
@@ -39,67 +41,65 @@ const ChaptersScreen = ({ navigation, route, user }) => {
 
     // ... inside ChaptersScreen
     const lastLoadTime = useRef(0);
+    const chaptersCountRef = useRef(0);
+    chaptersCountRef.current = chapters.length;
+    const lastSubjectIdRef = useRef(subject?.subject_id);
 
     useFocusEffect(
         useCallback(() => {
             if (subject?.subject_id && user?.user_id) {
                 const now = Date.now();
-                // Only auto-reload if chapters are empty OR more than 60 seconds passed
-                if (chapters.length === 0 || now - lastLoadTime.current > 60000) {
-                    loadChaptersWithProgress();
+                const subjectChanged = lastSubjectIdRef.current !== subject.subject_id;
+                if (subjectChanged || chaptersCountRef.current === 0 || now - lastLoadTime.current > 60000) {
+                    lastSubjectIdRef.current = subject.subject_id;
                     lastLoadTime.current = now;
+                    loadChaptersWithProgress(false);
                 }
             }
-        }, [subject, user, chapters.length])
+        }, [subject?.subject_id, user?.user_id])
     );
 
     const loadChaptersWithProgress = async (isRefreshing = false) => {
-        if (!isRefreshing) setLoading(true);
-        try {
-            // 1. Fetch Chapters First (Fastest)
-            // We fetch chapters and render them immediately so the user sees the list
-            let chaptersResponse = await fetchChapters(subject.subject_id, isRefreshing);
+        let showedCached = false;
+        if (!isRefreshing && chaptersCountRef.current === 0 && subject?.subject_id) {
+            const stale = await dataCache.getStale(`chapters_${subject.subject_id}`).catch(() => null);
+            if (stale?.status === 'success' && Array.isArray(stale.data) && stale.data.length > 0) {
+                setChapters(stale.data);
+                showedCached = true;
+            }
+        }
 
-            // Check for cache mismatch
-            // If the subject passed from previous screen has a different chapter count 
-            // than what we got from cache, force a refresh
+        if (!isRefreshing && chaptersCountRef.current === 0 && !showedCached) {
+            setLoading(true);
+        }
+
+        try {
+            // Fetch chapters and progress in parallel so progress updates immediately
+            const [chaptersResult, progressResult] = await Promise.allSettled([
+                fetchChapters(subject.subject_id, isRefreshing),
+                fetchChapterProgress(user.user_id, subject.subject_id)
+            ]);
+
+            let chaptersResponse = chaptersResult.status === 'fulfilled' ? chaptersResult.value : null;
+
+            // If subject chapter count changed vs cache, force refresh once
             if (
-                chaptersResponse.status === 'success' &&
+                chaptersResponse?.status === 'success' &&
                 subject?.total_chapters !== undefined &&
                 chaptersResponse.data.length !== subject.total_chapters &&
-                !isRefreshing // Only if we haven't already forced refresh
+                !isRefreshing
             ) {
-                console.log(`[ChaptersScreen] Cache mismatch (Expected: ${subject.total_chapters}, Got: ${chaptersResponse.data.length}). Forcing refresh...`);
-                // Re-fetch with force refresh
                 chaptersResponse = await fetchChapters(subject.subject_id, true);
             }
 
-            if (chaptersResponse.status === 'success') {
+            if (chaptersResponse?.status === 'success' && Array.isArray(chaptersResponse.data)) {
                 setChapters(chaptersResponse.data);
-                // CRITICAL OPTIMIZATION: Stop main loading indicator here so list renders
-                if (!isRefreshing) setLoading(false);
-
-                // Background revalidation: always fetch fresh chapters from server so updated names & new chapters appear immediately
-                if (!isRefreshing) {
-                    fetchChapters(subject.subject_id, true).then(freshResponse => {
-                        if (freshResponse?.status === 'success' && Array.isArray(freshResponse.data)) {
-                            setChapters(freshResponse.data);
-                        }
-                    }).catch(e => {
-                        // Silent fail in background
-                    });
-                }
             }
 
-            // 2. Fetch Progress (Async)
-            // We fetch progress after chapters are rendered or in parallel if we wanted, 
-            // but here we just let it update the UI when it arrives
-            const progressResponse = await fetchChapterProgress(user.user_id, subject.subject_id);
-
-            if (progressResponse.status === 'success') {
-                // Create a map of chapter_id to progress data
+            const progressResponse = progressResult.status === 'fulfilled' ? progressResult.value : null;
+            if (progressResponse?.status === 'success' && progressResponse.data) {
                 const progressMap = {};
-                progressResponse.data.chapters.forEach(ch => {
+                (progressResponse.data.chapters || []).forEach(ch => {
                     progressMap[ch.chapter_id] = ch;
                 });
                 setProgressData(progressMap);
@@ -107,9 +107,8 @@ const ChaptersScreen = ({ navigation, route, user }) => {
             }
         } catch (error) {
             console.warn('Error loading chapters:', typeof error === 'object' ? JSON.stringify(error) : error);
-            // Don't show alert solely for background refresh
-            if (!isRefreshing) {
-                Alert.alert('Server Updating', 'The server is temporarily unavailable (502). Please try again in a moment.');
+            if (!isRefreshing && chaptersCountRef.current === 0 && !showedCached) {
+                Alert.alert('Server Updating', 'The server is temporarily unavailable. Please try again in a moment.');
             }
         } finally {
             setLoading(false);
@@ -250,21 +249,6 @@ const ChaptersScreen = ({ navigation, route, user }) => {
                     )}
                 </View>
 
-                <TouchableOpacity
-                    onPress={() => navigation.navigate('VeeruTutor', { chapter: item, user, initialMode: 'FULL' })}
-                    style={{
-                        backgroundColor: isDarkMode ? '#312e81' : '#eef2ff',
-                        paddingHorizontal: 10,
-                        paddingVertical: 6,
-                        borderRadius: 14,
-                        marginRight: 8,
-                    }}
-                >
-                    <Text style={{ color: isDarkMode ? '#c7d2fe' : '#4f46e5', fontSize: 11, fontWeight: '800' }}>
-                        🎙️ Veeru
-                    </Text>
-                </TouchableOpacity>
-
                 <Text style={[styles.chevron, { color: theme.textSecondary }]}>›</Text>
             </TouchableOpacity>
         );
@@ -274,7 +258,7 @@ const ChaptersScreen = ({ navigation, route, user }) => {
         <ChapterItem 
             item={item} 
             index={index} 
-            progress={progressData[item.chapter_id] || { status: 'not_started' }}
+            progress={progressData[item.chapter_id] || DEFAULT_PROGRESS}
             theme={theme}
             accentColor={CHAPTER_ACCENTS[index % CHAPTER_ACCENTS.length]}
             isDarkMode={isDarkMode}

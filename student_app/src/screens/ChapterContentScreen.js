@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator, Alert, ScrollView, StatusBar, Platform, RefreshControl, Image, BackHandler } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator, Alert, ScrollView, StatusBar, Platform, RefreshControl, Image, BackHandler, InteractionManager } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
@@ -435,15 +435,21 @@ const ChapterContentScreen = ({ navigation, route }) => {
         }
     }, [isFocused, activeTab]);
 
+    const isInitialMountRef = useRef(true);
+
     useEffect(() => {
         if (isFocused && chapter?.chapter_id) {
-            loadContent(false, false); // Initial load: not refreshing, not forcing
-            preFetchAll(); // Start pre-fetching everything else
+            loadContent(false, false);
+            preFetchAll();
         }
-    }, [isFocused, chapter?.chapter_id]); // Only run on mount/chapter change
+    }, [isFocused, chapter?.chapter_id]);
 
-    // Re-fetch content when active tab or content language changes
+    // Re-fetch content when active tab or content language changes (skip duplicate run on initial mount)
     useEffect(() => {
+        if (isInitialMountRef.current) {
+            isInitialMountRef.current = false;
+            return;
+        }
         if (isFocused && chapter?.chapter_id) {
             loadContent(false, false);
         }
@@ -492,7 +498,8 @@ const ChapterContentScreen = ({ navigation, route }) => {
         setPlayingIndex(null);
 
         // STALE-WHILE-REVALIDATE PATTERN
-        let hasCache = false;
+        let hasFreshCache = false;
+        let hasAnyCache = false;
         if (!isRefreshing) {
             try {
                 const cacheKeyMap = {
@@ -505,12 +512,17 @@ const ChapterContentScreen = ({ navigation, route }) => {
 
                 const cacheKey = cacheKeyMap[currentTab];
                 if (cacheKey) {
-                    // Use the dataCache utility instead of manual AsyncStorage
-                    const cachedData = await dataCache.get(cacheKey, currentTab.toLowerCase());
-                    if (cachedData) {
-                        console.log(`[Content] Stale-While-Revalidate: Showing cache for ${currentTab}`);
-                        processLoadedData(cachedData, false, currentTab); // Update UI with currentTab context
-                        hasCache = true;
+                    const freshData = await dataCache.get(cacheKey, currentTab.toLowerCase());
+                    if (freshData) {
+                        processLoadedData(freshData, false, currentTab);
+                        hasFreshCache = true;
+                        hasAnyCache = true;
+                    } else {
+                        const staleData = await dataCache.getStale(cacheKey);
+                        if (staleData) {
+                            processLoadedData(staleData, false, currentTab);
+                            hasAnyCache = true;
+                        }
                     }
                 }
             } catch (e) {
@@ -521,17 +533,21 @@ const ChapterContentScreen = ({ navigation, route }) => {
         if (isRefreshing) {
             setRefreshing(true);
         } else {
-            // Check if we already have data for this tab (either from previous load or cache)
             const currentTabData = getTabSpecificData(currentTab);
-            if (!hasCache && currentTabData.length === 0) {
+            if (!hasAnyCache && currentTabData.length === 0) {
                 setLoading(true);
             }
         }
 
+        // If we already have fresh cache and user didn't pull-to-refresh, skip redundant network call
+        if (hasFreshCache && !forceRefresh && !isRefreshing) {
+            setLoading(false);
+            return;
+        }
+
         try {
             let response;
-            // Revalidate against server if cache was shown or if current tab is empty
-            const force = forceRefresh || hasCache || (getTabSpecificData(currentTab).length === 0);
+            const force = forceRefresh || hasAnyCache || (getTabSpecificData(currentTab).length === 0);
 
             if (activeTab === 'MCQs') {
                 response = await fetchMCQs(chapter.chapter_id, force, contentLang);
@@ -1530,41 +1546,97 @@ const ChapterContentScreen = ({ navigation, route }) => {
 
                 <TabSelector activeTab={activeTab} onTabPress={setActiveTab} theme={theme} t={t} />
 
-                {/* Veeru AI Voice Tutor Banner */}
+                {/* Veeru AI Voice Tutor - Single Card with 2 Inner Cards */}
                 <View style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
                     marginHorizontal: 14,
                     marginTop: 8,
                     marginBottom: 4,
-                    paddingHorizontal: 12,
-                    paddingVertical: 10,
+                    padding: 10,
                     borderRadius: 14,
-                    backgroundColor: isDarkMode ? '#1e1b4b' : '#eef2ff',
+                    backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
                     borderWidth: 1,
-                    borderColor: isDarkMode ? '#4338ca' : '#c7d2fe',
+                    borderColor: isDarkMode ? '#334155' : '#e2e8f0',
                 }}>
-                    <View style={{ flex: 1, marginRight: 8 }}>
-                        <Text style={{ fontSize: 13, fontWeight: '800', color: isDarkMode ? '#e0e7ff' : '#312e81' }}>
-                            🎙️ Veeru AI Voice Tutor
-                        </Text>
-                        <Text style={{ fontSize: 11, color: isDarkMode ? '#a5b4fc' : '#4338ca' }} numberOfLines={1}>
-                            Interactive step-by-step audio + live doubts
-                        </Text>
-                    </View>
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <Text style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: theme.text,
+                        marginBottom: 8,
+                        marginLeft: 2,
+                    }}>
+                        🎙️ Veeru AI Voice Tutor
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
                         <TouchableOpacity
+                            activeOpacity={0.8}
                             onPress={() => navigation.navigate('VeeruTutor', { chapter, initialMode: 'FULL' })}
-                            style={{ backgroundColor: '#4f46e5', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 }}
+                            style={{
+                                flex: 1,
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                paddingHorizontal: 10,
+                                paddingVertical: 8,
+                                borderRadius: 10,
+                                backgroundColor: isDarkMode ? '#0f172a' : '#f8fafc',
+                                borderWidth: 1,
+                                borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+                            }}
                         >
-                            <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>▶ Full</Text>
+                            <View style={{
+                                width: 30,
+                                height: 30,
+                                borderRadius: 8,
+                                backgroundColor: isDarkMode ? '#312e81' : '#eef2ff',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                marginRight: 8,
+                            }}>
+                                <Ionicons name="headset-outline" size={16} color={isDarkMode ? '#a5b4fc' : '#4f46e5'} />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.text }} numberOfLines={1}>
+                                    Full Revision
+                                </Text>
+                                <Text style={{ fontSize: 10, color: theme.textSecondary }} numberOfLines={1}>
+                                    Step-by-step audio
+                                </Text>
+                            </View>
                         </TouchableOpacity>
+
                         <TouchableOpacity
+                            activeOpacity={0.8}
                             onPress={() => navigation.navigate('VeeruTutor', { chapter, initialMode: 'SHORT_RECALL' })}
-                            style={{ backgroundColor: '#f59e0b', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 }}
+                            style={{
+                                flex: 1,
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                paddingHorizontal: 10,
+                                paddingVertical: 8,
+                                borderRadius: 10,
+                                backgroundColor: isDarkMode ? '#0f172a' : '#f8fafc',
+                                borderWidth: 1,
+                                borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+                            }}
                         >
-                            <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>⚡ Recall</Text>
+                            <View style={{
+                                width: 30,
+                                height: 30,
+                                borderRadius: 8,
+                                backgroundColor: isDarkMode ? '#451a03' : '#fef3c7',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                marginRight: 8,
+                            }}>
+                                <Ionicons name="flash-outline" size={16} color={isDarkMode ? '#fcd34d' : '#d97706'} />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.text }} numberOfLines={1}>
+                                    Recall Chapter
+                                </Text>
+                                <Text style={{ fontSize: 10, color: theme.textSecondary }} numberOfLines={1}>
+                                    Quick voice recall
+                                </Text>
+                            </View>
                         </TouchableOpacity>
                     </View>
                 </View>

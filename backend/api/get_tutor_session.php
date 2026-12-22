@@ -52,88 +52,11 @@ try {
     }
 
     if (empty($topics)) {
-        $langName = $language === 'mr' ? 'Marathi' : ($language === 'hi' ? 'Hindi' : 'English');
-        if ($mode === 'FULL') {
-            $prompt = <<<PROMPT
-You are 'Veeru', a warm, empathetic Indian school tutor (Grades 1 to 10).
-Break the following chapter into a step-by-step interactive voice lesson in {$langName}, keeping ALL scientific, mathematical, and textbook technical terms in English (e.g., Photosynthesis, Gravity, Denominator).
-
-RULES FOR EVERY SCRIPT:
-- Write purely for the human ear: natural conversational connectors ("बघा", "समजलं का?", "अच्छा", "Right?"), commas and ellipses (...) for breathing pauses.
-- ZERO formatting symbols: NO bullet points, NO asterisks (*), NO hashtags (#), NO emojis, NO markdown.
-- topic_index 0 MUST be the Big-Picture Introduction (3-4 sentences explaining why this chapter matters in real life, ending with asking if they are ready for Topic 1).
-- topic_index 1..N (3 to 5 micro-topics): each MUST explain ONE concept in 80-110 words with 1 relatable Indian daily-life example (cricket, kitchen, monsoon, local transport) and end with 1 simple Active Recall question.
-- Last topic (topic_index 99) MUST be the End-of-Chapter Big & Short Recall summary (140-180 words connecting all concepts + rapid exam points).
-
-Chapter Context:
-{$syllabus['context_text']}
-
-Return a JSON object with this exact schema:
-{
-  "topics": [
-    {
-      "topic_index": 0,
-      "title": "Short English/Bilingual Title",
-      "key_terms": ["Term 1", "Term 2"],
-      "script_text": "Spoken script...",
-      "recall_question": "Short question for student (empty string for intro/final recall if none)"
-    }
-  ]
-}
-PROMPT;
-        } else {
-            $prompt = <<<PROMPT
-You are 'Veeru', a warm, energetic Indian school tutor.
-Create a crisp 2-minute Short Recall / Quick Revision voice script for this chapter in {$langName}, keeping core scientific/math technical terms in English.
-ZERO markdown, NO bullets, NO asterisks, NO emojis. Use commas and ellipses (...) for natural speech pacing. Include 2 rapid-fire revision questions at the end.
-
-Chapter Context:
-{$syllabus['context_text']}
-
-Return JSON:
-{
-  "topics": [
-    {
-      "topic_index": 0,
-      "title": "Quick Revision: {$syllabus['chapter_name']}",
-      "key_terms": ["Key Formula 1", "Key Term 2"],
-      "script_text": "150-220 word crisp spoken summary + 2 rapid-fire questions...",
-      "recall_question": "The 2 rapid-fire questions"
-    }
-  ]
-}
-PROMPT;
-        }
-
-        $generated = callGeminiFlashJSON($prompt, 4096);
-        $genTopics = $generated['topics'] ?? [];
-        if (empty($genTopics)) {
-            throw new Exception("AI returned empty topic list.");
-        }
-
-        $ins = $pdo->prepare("
-            INSERT INTO chapter_tutor_topics (chapter_id, language, mode, topic_index, title, key_terms, script_text, recall_question)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE
-                title = VALUES(title),
-                key_terms = VALUES(key_terms),
-                script_text = VALUES(script_text),
-                recall_question = VALUES(recall_question)
-        ");
-
-        foreach ($genTopics as $t) {
-            $idx = intval($t['topic_index'] ?? 0);
-            $title = trim($t['title'] ?? 'Topic');
-            $terms = json_encode($t['key_terms'] ?? [], JSON_UNESCAPED_UNICODE);
-            $script = trim($t['script_text'] ?? '');
-            $rq = trim($t['recall_question'] ?? '');
-            if ($script !== '') {
-                $ins->execute([$chapterId, $language, $mode, $idx, $title, $terms, $script, $rq]);
-            }
-        }
-
-        $stmt->execute([$chapterId, $language, $mode]);
-        $topics = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        echo json_encode([
+            'status' => 'error',
+            'message' => 'Voice lesson not uploaded for this chapter yet.'
+        ]);
+        exit();
     }
 
     // 3. Load or initialize student progress

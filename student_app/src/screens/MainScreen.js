@@ -59,6 +59,13 @@ const getScreenComponent = (name) => {
     return screenCache[name] || null;
 };
 
+// Pre-warm frequently used chapter screens in background after dashboard settles
+const prewarmChapterScreens = () => {
+    getScreenComponent('Subjects');
+    getScreenComponent('Chapters');
+    getScreenComponent('ChapterContent');
+};
+
 // --- Tab Button Component ---
 const TabButton = React.memo(({ icon, label, isActive, onPress, theme }) => {
     const animValue = useRef(new Animated.Value(0)).current;
@@ -170,6 +177,13 @@ const MainScreen = ({ navigation: parentNavigation, route }) => {
             return () => clearTimeout(timer);
         }
     }, [route?.params?.initialScreen, route?.params?.initialParams]);
+
+    useEffect(() => {
+        const prewarmTimer = setTimeout(() => {
+            prewarmChapterScreens();
+        }, 2000);
+        return () => clearTimeout(prewarmTimer);
+    }, []);
 
     // Save navigation history with debounce — avoids hammering AsyncStorage on rapid navigation
     const saveTimerRef = useRef(null);

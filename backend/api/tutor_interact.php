@@ -110,9 +110,12 @@ Return ONLY valid JSON:
 SYS;
 
     $parts = [['text' => $systemInstruction]];
+    $uploadedAudioPath = null;
+    $uploadedAudioMime = 'audio/mp4';
 
     if (!empty($_FILES['audio']['tmp_name']) && is_uploaded_file($_FILES['audio']['tmp_name'])) {
-        $audioBytes = file_get_contents($_FILES['audio']['tmp_name']);
+        $uploadedAudioPath = $_FILES['audio']['tmp_name'];
+        $audioBytes = file_get_contents($uploadedAudioPath);
         $mimeType = $_FILES['audio']['type'] ?: 'audio/mp4';
         // Normalize common Android/iOS Expo AV extensions
         $ext = strtolower(pathinfo($_FILES['audio']['name'] ?? '', PATHINFO_EXTENSION));
@@ -125,6 +128,7 @@ SYS;
         } elseif ($ext === 'webm') {
             $mimeType = 'audio/webm';
         }
+        $uploadedAudioMime = $mimeType;
         $parts[] = [
             'inlineData' => [
                 'mimeType' => $mimeType,
@@ -139,37 +143,79 @@ SYS;
         exit();
     }
 
-    // 4. Call Gemini 2.5 Flash
+    // 4. Call Gemini 2.5 Flash, with automatic Sarvam STT + Sarvam Chat fallback
+    $aiResult = null;
     $apiKey = GEMINI_API_KEY;
-    $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' . urlencode($apiKey);
-    $payload = [
-        'contents' => [['parts' => $parts]],
-        'generationConfig' => [
-            'temperature' => 0.5,
-            'maxOutputTokens' => 512,
-            'responseMimeType' => 'application/json'
-        ]
-    ];
+    if (!empty($apiKey)) {
+        $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' . urlencode($apiKey);
+        $payload = [
+            'contents' => [['parts' => $parts]],
+            'generationConfig' => [
+                'temperature' => 0.5,
+                'maxOutputTokens' => 512,
+                'responseMimeType' => 'application/json'
+            ]
+        ];
 
-    $ch = curl_init($url);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_POST, true);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-    curl_setopt($ch, CURLOPT_TIMEOUT, 45);
-    $resp = curl_exec($ch);
-    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+        curl_setopt($ch, CURLOPT_TIMEOUT, 45);
+        $resp = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
 
-    $data = json_decode($resp, true);
-    if ($code !== 200 || empty($data['candidates'][0]['content']['parts'][0]['text'])) {
-        $msg = $data['error']['message'] ?? 'AI error';
-        throw new Exception($msg);
+        if ($code === 200) {
+            $data = json_decode($resp, true);
+            $rawJson = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
+            $parsed = json_decode($rawJson, true);
+            if (is_array($parsed)) {
+                $aiResult = $parsed;
+            }
+        }
     }
 
-    $aiResult = json_decode($data['candidates'][0]['content']['parts'][0]['text'], true);
     if (!is_array($aiResult)) {
-        throw new Exception("Invalid AI JSON response.");
+        $sarvamKey = getSarvamApiKey();
+        if ($sarvamKey === '') {
+            throw new Exception("AI service unavailable.");
+        }
+
+        $transcriptForLLM = $studentText;
+        if ($uploadedAudioPath !== null) {
+            $sttLang = $language === 'mr' ? 'mr-IN' : ($language === 'hi' ? 'hi-IN' : 'en-IN');
+            $cFile = new CURLFile($uploadedAudioPath, $uploadedAudioMime, basename($_FILES['audio']['name'] ?? 'audio.m4a'));
+            $chStt = curl_init('https://api.sarvam.ai/speech-to-text');
+            curl_setopt_array($chStt, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_HTTPHEADER => ['api-subscription-key: ' . $sarvamKey],
+                CURLOPT_POSTFIELDS => [
+                    'file' => $cFile,
+                    'model' => 'saarika:v2.5',
+                    'language_code' => $sttLang,
+                ],
+                CURLOPT_TIMEOUT => 35,
+                CURLOPT_SSL_VERIFYPEER => false,
+            ]);
+            $sttResp = curl_exec($chStt);
+            $sttCode = curl_getinfo($chStt, CURLINFO_HTTP_CODE);
+            curl_close($chStt);
+            $sttData = json_decode((string)$sttResp, true);
+            if ($sttCode === 200 && !empty($sttData['transcript'])) {
+                $transcriptForLLM = trim($sttData['transcript']);
+            } else {
+                $transcriptForLLM = 'Student spoke a voice message about the topic.';
+            }
+        }
+
+        $fallbackPrompt = $systemInstruction . "\n\nStudent says: " . $transcriptForLLM;
+        $aiResult = callSarvamChatJSON($fallbackPrompt, 512);
+        if (empty($aiResult['student_transcript']) && $transcriptForLLM !== '') {
+            $aiResult['student_transcript'] = $transcriptForLLM;
+        }
     }
 
     $replyText = trim($aiResult['reply_text'] ?? '');
@@ -179,11 +225,16 @@ SYS;
 
     // 5. Cost Optimization:
     // If answer_check && concept_mastered === true, frontend can play pre-cached praise audio (₹0)!
-    // Otherwise generate custom Gemini 2.5 Flash TTS reply.
+    // Otherwise generate custom reply audio (Sarvam MP3 / Gemini WAV).
     $usePraiseAudio = ($interactionType === 'answer_check' && $conceptMastered);
     $replyAudioBase64 = null;
+    $audioMime = 'audio/mpeg';
     if (!$usePraiseAudio && $replyText !== '') {
-        $replyAudioBase64 = generateGeminiTTSBase64($replyText, $language);
+        $audioOut = generateTutorReplyAudio($replyText, $language);
+        if ($audioOut) {
+            $replyAudioBase64 = $audioOut['base64'];
+            $audioMime = $audioOut['mime'];
+        }
     }
 
     // 6. Update student daily live turn count
@@ -208,7 +259,7 @@ SYS;
             'next_action' => $nextAction,
             'use_praise_audio' => $usePraiseAudio,
             'reply_audio_base64' => $replyAudioBase64,
-            'audio_mime' => 'audio/wav',
+            'audio_mime' => $audioMime,
             'remaining_turns' => max(0, VEERU_TUTOR_DAILY_LIMIT - $newTurns)
         ]
     ], JSON_UNESCAPED_UNICODE);

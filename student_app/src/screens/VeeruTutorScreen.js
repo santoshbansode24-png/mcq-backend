@@ -43,7 +43,8 @@ const VeeruTutorScreen = ({ navigation, route, user }) => {
 
     useEffect(() => {
         if (!activeUser) {
-            AsyncStorage.getItem('user')
+            AsyncStorage.getItem('user_data')
+                .then((raw) => raw || AsyncStorage.getItem('user'))
                 .then((raw) => {
                     if (raw) setActiveUser(JSON.parse(raw));
                 })
@@ -407,7 +408,8 @@ const VeeruTutorScreen = ({ navigation, route, user }) => {
                     ? praiseAudioPath
                     : `${BASE_URL}/${praiseAudioPath}`;
             } else if (d.reply_audio_base64) {
-                const tempPath = `${FileSystem.cacheDirectory}veeru_reply_${Date.now()}.wav`;
+                const ext = d.audio_mime === 'audio/mpeg' ? 'mp3' : 'wav';
+                const tempPath = `${FileSystem.cacheDirectory}veeru_reply_${Date.now()}.${ext}`;
                 await FileSystem.writeAsStringAsync(tempPath, d.reply_audio_base64, {
                     encoding: FileSystem.EncodingType.Base64,
                 });

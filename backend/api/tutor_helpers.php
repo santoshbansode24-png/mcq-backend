@@ -150,7 +150,7 @@ function callSarvamChatJSON(string $prompt, int $maxTokens = 4096): array {
     }
 
     $payload = [
-        'model' => 'sarvam-m',
+        'model' => 'sarvam-105b',
         'messages' => [
             ['role' => 'system', 'content' => 'You are Veeru, an Indian school tutor. Always respond with valid JSON only, without markdown fences.'],
             ['role' => 'user', 'content' => $prompt],

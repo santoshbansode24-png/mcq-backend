@@ -301,8 +301,8 @@ const MainScreen = ({ navigation: parentNavigation, route }) => {
     }, [currentView]);
 
     const handleNavigate = useCallback((screen, params = {}) => {
-        if (screen === 'VideoPlayer' || screen === 'Subscription' || screen === 'LiveClass' || screen === 'Chat') {
-            parentNavigation.navigate(screen, params);
+        if (screen === 'VideoPlayer' || screen === 'Subscription' || screen === 'LiveClass' || screen === 'Chat' || screen === 'VeeruTutor') {
+            parentNavigation.navigate(screen, screen === 'VeeruTutor' ? { ...params, user: params.user || userState } : params);
             return;
         }
 
@@ -329,7 +329,7 @@ const MainScreen = ({ navigation: parentNavigation, route }) => {
             // Push to stack
             setHistoryStack(prev => [...prev, { screen, params }]);
         }
-    }, [parentNavigation]);
+    }, [parentNavigation, userState]);
 
     // Handle Hardware Back Button
     const handleGoBack = useCallback(() => {

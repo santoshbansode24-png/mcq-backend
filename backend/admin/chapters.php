@@ -418,6 +418,68 @@ $chapters = $chapters_query->fetchAll();
                     subjectSelect.appendChild(option);
                 }
             });
+
+            if (classSelectId !== 'edit_class_select') {
+                filterChapterTable(classId, selectedSubId || '', classSelectId, subjectSelectId);
+            }
+        }
+
+        function filterChapterTable(classId, subjectId, classSelectId = '', subjectSelectId = '') {
+            const rows = document.querySelectorAll('#chaptersTableBody tr[data-class-id]');
+            const emptyFilterRow = document.getElementById('noFilteredChaptersRow');
+            const filterBadge = document.getElementById('chapterFilterBadge');
+            const resetBtn = document.getElementById('resetFilterBtn');
+            let visibleCount = 0;
+            let maxOrder = 0;
+
+            rows.forEach(row => {
+                const rClass = row.getAttribute('data-class-id');
+                const rSub = row.getAttribute('data-subject-id');
+                const rOrder = parseInt(row.getAttribute('data-order') || '0', 10);
+
+                let show = true;
+                if (subjectId) {
+                    show = (String(rSub) === String(subjectId));
+                } else if (classId) {
+                    show = (String(rClass) === String(classId));
+                }
+
+                row.style.display = show ? '' : 'none';
+                if (show) {
+                    visibleCount++;
+                    if (subjectId && rOrder > maxOrder) maxOrder = rOrder;
+                }
+            });
+
+            if (emptyFilterRow) {
+                emptyFilterRow.style.display = (rows.length > 0 && visibleCount === 0) ? '' : 'none';
+            }
+
+            if (subjectId && subjectSelectId) {
+                const clsEl = document.getElementById(classSelectId);
+                const subEl = document.getElementById(subjectSelectId);
+                const clsName = clsEl?.options[clsEl.selectedIndex]?.text || '';
+                const subName = subEl?.options[subEl.selectedIndex]?.text || '';
+                filterBadge.textContent = `Showing: ${clsName} • ${subName} (${visibleCount})`;
+                filterBadge.style.display = 'inline-block';
+                resetBtn.style.display = 'inline-block';
+
+                const orderInput = document.querySelector('input[name="chapter_order"]');
+                if (orderInput) orderInput.value = maxOrder + 1;
+            } else if (classId && classSelectId) {
+                const clsEl = document.getElementById(classSelectId);
+                const clsName = clsEl?.options[clsEl.selectedIndex]?.text || '';
+                filterBadge.textContent = `Showing: ${clsName} (${visibleCount})`;
+                filterBadge.style.display = 'inline-block';
+                resetBtn.style.display = 'inline-block';
+            } else {
+                filterBadge.style.display = 'none';
+                resetBtn.style.display = 'none';
+            }
+        }
+
+        function resetChapterFilter() {
+            filterChapterTable('', '');
         }
 
         function openEditModal(chapterData) {
@@ -492,7 +554,7 @@ $chapters = $chapters_query->fetchAll();
 
                     <div style="margin-bottom: 12px;">
                         <label style="font-size: 13px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">2. Select Subject:</label>
-                        <select name="bulk_subject_id" id="bulk_subject_select" required>
+                        <select name="bulk_subject_id" id="bulk_subject_select" onchange="filterChapterTable(document.getElementById('bulk_class_select').value, this.value, 'bulk_class_select', 'bulk_subject_select')" required>
                             <option value="">Select Subject (Choose Class First)</option>
                         </select>
                     </div>
@@ -533,7 +595,7 @@ $chapters = $chapters_query->fetchAll();
                     </div>
 
                     <div style="margin-bottom: 12px;">
-                        <select name="subject_id" id="single_subject_select" required>
+                        <select name="subject_id" id="single_subject_select" onchange="filterChapterTable(document.getElementById('single_class_select').value, this.value, 'single_class_select', 'single_subject_select')" required>
                             <option value="">Select Subject (Choose Class First)</option>
                         </select>
                     </div>
@@ -556,7 +618,13 @@ $chapters = $chapters_query->fetchAll();
         </div>
 
         <div class="card">
-            <h2><i class="fa-solid fa-file-lines"></i> All Chapters (<?php echo htmlspecialchars($board_name); ?>)</h2>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                <h2 style="margin:0;"><i class="fa-solid fa-file-lines"></i> All Chapters (<?php echo htmlspecialchars($board_name); ?>)</h2>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <span id="chapterFilterBadge" style="display:none; background:#eef2ff; color:#4338ca; padding:5px 12px; border-radius:999px; font-size:12px; font-weight:700;"></span>
+                    <button type="button" id="resetFilterBtn" onclick="resetChapterFilter()" style="display:none; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:5px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;">Show All</button>
+                </div>
+            </div>
             <table>
                 <thead>
                     <tr>
@@ -567,14 +635,17 @@ $chapters = $chapters_query->fetchAll();
                         <th><i class="fa-solid fa-bolt"></i> Actions</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="chaptersTableBody">
                     <?php if (empty($chapters)): ?>
                     <tr>
                         <td colspan="5" style="text-align: center; color: #666; padding: 20px;">No chapters found for this board.</td>
                     </tr>
                     <?php else: ?>
+                    <tr id="noFilteredChaptersRow" style="display:none;">
+                        <td colspan="5" style="text-align: center; color: #64748b; padding: 22px; font-weight: 600;">No chapters added yet for this Class &amp; Subject.</td>
+                    </tr>
                     <?php foreach($chapters as $chapter): ?>
-                    <tr>
+                    <tr data-class-id="<?php echo (int)$chapter['class_id']; ?>" data-subject-id="<?php echo (int)$chapter['subject_id']; ?>" data-order="<?php echo (int)$chapter['chapter_order']; ?>">
                         <td>
                             <small style="color: #666;"><?php echo htmlspecialchars($chapter['class_name']); ?></small><br>
                             <strong><?php echo htmlspecialchars($chapter['subject_name']); ?></strong>

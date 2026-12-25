@@ -1312,151 +1312,126 @@ const ChapterContentScreen = ({ navigation, route }) => {
         }
 
         if (activeTab === 'QuickRevision') {
-            if (revisionDataItems.length === 0) {
-                return (
-                    <ScrollView
-                        contentContainerStyle={[styles.emptyContainer, contentContainerPadding]}
-                        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-                    >
-                        <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No Quick Revision notes available.</Text>
-                    </ScrollView>
-                );
-            }
+            const reelItems = revisionDataItems.filter(item => item && (item.opt_a || item.option_a) && (item.opt_b || item.option_b));
+            const reelsToPlay = reelItems.length > 0 ? reelItems : revisionDataItems;
+            const hasReels = reelsToPlay.length > 0;
 
             return (
-                <FlatList
-                    data={revisionDataItems}
-                    keyExtractor={(item, index) => `rev-${item.q || index}`}
-                    contentContainerStyle={[styles.listContainer, contentContainerPadding]}
+                <ScrollView
+                    contentContainerStyle={[styles.listContainer, contentContainerPadding, { paddingTop: 12 }]}
                     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-                    ListHeaderComponent={() => (
-                        <View style={{ marginBottom: 12 }}>
-                            <TouchableOpacity
-                                activeOpacity={0.88}
-                                onPress={() => navigation.navigate('QuickRevision', {
-                                    chapterId: chapter.chapter_id,
-                                    chapterName: chapter.chapter_name,
-                                    revisionData: revisionDataItems,
-                                    contentLang
-                                })}
-                                style={{
-                                    borderRadius: 20,
-                                    overflow: 'hidden',
-                                    marginBottom: 16,
-                                    elevation: 6,
-                                    shadowColor: '#4f46e5',
-                                    shadowOffset: { width: 0, height: 4 },
-                                    shadowOpacity: 0.25,
-                                    shadowRadius: 10,
-                                }}
-                            >
-                                <LinearGradient
-                                    colors={['#4338ca', '#6366f1', '#8b5cf6']}
-                                    start={{ x: 0, y: 0 }}
-                                    end={{ x: 1, y: 1 }}
-                                    style={{ padding: 18, flexDirection: 'row', alignItems: 'center' }}
-                                >
-                                    <View style={{ flex: 1, paddingRight: 12 }}>
-                                        <View style={{
-                                            backgroundColor: 'rgba(255,255,255,0.2)',
-                                            alignSelf: 'flex-start',
-                                            paddingHorizontal: 8,
-                                            paddingVertical: 3,
-                                            borderRadius: 10,
-                                            marginBottom: 6
-                                        }}>
-                                            <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800', letterSpacing: 0.5 }}>⚡ REELS & STORIES MODE</Text>
-                                        </View>
-                                        <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold' }}>Launch Vertical Cards</Text>
-                                        <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: 4 }}>
-                                            Swipe up card-by-card with auto-play mentor voice & zero lag.
-                                        </Text>
-                                    </View>
-                                    <View style={{
-                                        width: 48,
-                                        height: 48,
-                                        borderRadius: 24,
-                                        backgroundColor: '#fff',
-                                        justifyContent: 'center',
-                                        alignItems: 'center',
-                                        elevation: 3
-                                    }}>
-                                        <Ionicons name="play" size={24} color="#4f46e5" style={{ marginLeft: 3 }} />
-                                    </View>
-                                </LinearGradient>
-                            </TouchableOpacity>
-
-                            <View style={styles.sectionHeaderRow}>
-                                <View>
-                                    <Text style={[styles.quizTitle, { color: theme.text }]}>Quick Revision Summary</Text>
-                                    <Text style={[styles.quizSubtitle, { color: theme.textSecondary }]}>{revisionDataItems.length} points for {chapter.chapter_name}</Text>
+                >
+                    {/* 1. Veeru AI Voice Tutor */}
+                    <TouchableOpacity
+                        activeOpacity={0.88}
+                        onPress={() => navigation.navigate('VeeruTutor', { chapter, initialMode: 'FULL' })}
+                        style={{
+                            borderRadius: 20,
+                            overflow: 'hidden',
+                            marginBottom: 16,
+                            elevation: 5,
+                            shadowColor: '#4f46e5',
+                            shadowOffset: { width: 0, height: 4 },
+                            shadowOpacity: 0.22,
+                            shadowRadius: 10,
+                        }}
+                    >
+                        <LinearGradient
+                            colors={['#4f46e5', '#7c3aed']}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            style={{ padding: 20, flexDirection: 'row', alignItems: 'center' }}
+                        >
+                            <View style={{ flex: 1, paddingRight: 12 }}>
+                                <View style={{
+                                    backgroundColor: 'rgba(255,255,255,0.2)',
+                                    alignSelf: 'flex-start',
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 4,
+                                    borderRadius: 10,
+                                    marginBottom: 8
+                                }}>
+                                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 }}>🎙️ AI VOICE TUTOR</Text>
                                 </View>
+                                <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800' }}>Veeru AI Voice Tutor</Text>
+                                <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13, marginTop: 4 }}>
+                                    Listen to step-by-step chapter explanations in Marathi &amp; English.
+                                </Text>
                             </View>
-                        </View>
-                    )}
-                    renderItem={({ item, index }) => {
-                        const bgColor = revisionColors[index % revisionColors.length];
-                        return (
-                            <View style={[styles.card, { backgroundColor: bgColor }, playingIndex === index && { borderColor: '#4f46e5', borderWidth: 2 }]}>
-                                <View style={{ flexDirection: 'row', marginBottom: 8, alignItems: 'center' }}>
-                                    <View style={[styles.iconContainer, { width: 30, height: 30, borderRadius: 15, backgroundColor: 'white' }]}>
-                                        <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#4f46e5' }}>{index + 1}</Text>
-                                    </View>
-                                    <Text style={[styles.cardTitle, { flex: 1, color: '#4f46e5', fontSize: 14 }]}>POINT {index + 1}</Text>
+                            <View style={{
+                                width: 52,
+                                height: 52,
+                                borderRadius: 26,
+                                backgroundColor: '#fff',
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                                elevation: 3
+                            }}>
+                                <Ionicons name="headset" size={26} color="#4f46e5" />
+                            </View>
+                        </LinearGradient>
+                    </TouchableOpacity>
 
-                                    <TouchableOpacity
-                                        onPress={() => playTTS(item, index)}
-                                        style={{ padding: 5 }}
-                                    >
-                                        <Text style={{ fontSize: 24 }}>
-                                            {playingIndex === index ? '⏹️' : '▶️'}
-                                        </Text>
-                                    </TouchableOpacity>
+                    {/* 2. Revision Reels */}
+                    <TouchableOpacity
+                        activeOpacity={hasReels ? 0.88 : 1}
+                        disabled={!hasReels}
+                        onPress={() => navigation.navigate('QuickRevision', {
+                            chapterId: chapter.chapter_id,
+                            chapterName: chapter.chapter_name,
+                            revisionData: reelsToPlay,
+                            contentLang
+                        })}
+                        style={{
+                            borderRadius: 20,
+                            overflow: 'hidden',
+                            marginBottom: 16,
+                            opacity: hasReels ? 1 : 0.65,
+                            elevation: hasReels ? 5 : 1,
+                            shadowColor: '#059669',
+                            shadowOffset: { width: 0, height: 4 },
+                            shadowOpacity: 0.22,
+                            shadowRadius: 10,
+                        }}
+                    >
+                        <LinearGradient
+                            colors={hasReels ? ['#059669', '#10b981'] : ['#64748b', '#94a3b8']}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            style={{ padding: 20, flexDirection: 'row', alignItems: 'center' }}
+                        >
+                            <View style={{ flex: 1, paddingRight: 12 }}>
+                                <View style={{
+                                    backgroundColor: 'rgba(255,255,255,0.2)',
+                                    alignSelf: 'flex-start',
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 4,
+                                    borderRadius: 10,
+                                    marginBottom: 8
+                                }}>
+                                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 }}>🎬 REVISION REELS</Text>
                                 </View>
-
-                                <Text style={[styles.cardSubtitle, { fontSize: 13, fontWeight: 'bold', marginBottom: 4, color: '#64748b' }]}>QUESTION</Text>
-                                <Text style={[styles.cardTitle, { fontSize: 16, marginBottom: 12 }]}>{decodeHtml(item.q || item.Question)}</Text>
-
-                                <View style={{ height: 1, backgroundColor: 'rgba(0,0,0,0.05)', marginBottom: 12 }} />
-
-                                <Text style={[styles.cardSubtitle, { fontSize: 13, fontWeight: 'bold', marginBottom: 4, color: '#64748b' }]}>ANSWER</Text>
-                                <Text style={[styles.cardTitle, { fontSize: 16, fontWeight: 'normal', color: '#334155' }]}>{decodeHtml(item.a || item.Answer)}</Text>
-
-                                {(item.e || item.Explanation) && (
-                                    <>
-                                        <View style={{ height: 1, backgroundColor: 'rgba(0,0,0,0.05)', marginVertical: 10 }} />
-                                        <Text style={[styles.cardSubtitle, { fontSize: 13, fontWeight: 'bold', marginBottom: 4, color: '#64748b' }]}>EXPLANATION</Text>
-                                        <Text style={[styles.cardTitle, { fontSize: 14, fontWeight: 'normal', color: '#475569', fontStyle: 'italic' }]}>
-                                            {decodeHtml(item.e || item.Explanation)}
-                                        </Text>
-                                    </>
-                                )}
-
-                                <TouchableOpacity
-                                    onPress={() => navigation.navigate('QuickRevision', {
-                                        chapterId: chapter.chapter_id,
-                                        chapterName: chapter.chapter_name,
-                                        revisionData: revisionDataItems,
-                                        contentLang
-                                    })}
-                                    style={{
-                                        flexDirection: 'row',
-                                        alignItems: 'center',
-                                        alignSelf: 'flex-end',
-                                        marginTop: 10,
-                                        backgroundColor: 'rgba(79, 70, 229, 0.08)',
-                                        paddingHorizontal: 10,
-                                        paddingVertical: 5,
-                                        borderRadius: 12
-                                    }}
-                                >
-                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#4f46e5', marginRight: 4 }}>Full-Screen Cards</Text>
-                                    <Ionicons name="arrow-forward" size={12} color="#4f46e5" />
-                                </TouchableOpacity>
+                                <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800' }}>Educational Reels</Text>
+                                <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13, marginTop: 4 }}>
+                                    {hasReels
+                                        ? `${reelsToPlay.length} interactive reel cards with step-by-step voice.`
+                                        : 'No reels uploaded for this chapter yet.'}
+                                </Text>
                             </View>
-                        );
-                    }}
-                />
+                            <View style={{
+                                width: 52,
+                                height: 52,
+                                borderRadius: 26,
+                                backgroundColor: '#fff',
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                                elevation: 3
+                            }}>
+                                <Ionicons name="play" size={26} color={hasReels ? '#059669' : '#64748b'} style={{ marginLeft: 3 }} />
+                            </View>
+                        </LinearGradient>
+                    </TouchableOpacity>
+                </ScrollView>
             );
         }
 
@@ -1556,101 +1531,6 @@ const ChapterContentScreen = ({ navigation, route }) => {
                 </View>
 
                 <TabSelector activeTab={activeTab} onTabPress={setActiveTab} theme={theme} t={t} />
-
-                {/* Veeru AI Voice Tutor - Single Card with 2 Inner Cards */}
-                <View style={{
-                    marginHorizontal: 14,
-                    marginTop: 8,
-                    marginBottom: 4,
-                    padding: 10,
-                    borderRadius: 14,
-                    backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-                    borderWidth: 1,
-                    borderColor: isDarkMode ? '#334155' : '#e2e8f0',
-                }}>
-                    <Text style={{
-                        fontSize: 12,
-                        fontWeight: '700',
-                        color: theme.text,
-                        marginBottom: 8,
-                        marginLeft: 2,
-                    }}>
-                        🎙️ Veeru AI Voice Tutor
-                    </Text>
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
-                        <TouchableOpacity
-                            activeOpacity={0.8}
-                            onPress={() => navigation.navigate('VeeruTutor', { chapter, initialMode: 'FULL' })}
-                            style={{
-                                flex: 1,
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                paddingHorizontal: 10,
-                                paddingVertical: 8,
-                                borderRadius: 10,
-                                backgroundColor: isDarkMode ? '#0f172a' : '#f8fafc',
-                                borderWidth: 1,
-                                borderColor: isDarkMode ? '#334155' : '#e2e8f0',
-                            }}
-                        >
-                            <View style={{
-                                width: 30,
-                                height: 30,
-                                borderRadius: 8,
-                                backgroundColor: isDarkMode ? '#312e81' : '#eef2ff',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                marginRight: 8,
-                            }}>
-                                <Ionicons name="headset-outline" size={16} color={isDarkMode ? '#a5b4fc' : '#4f46e5'} />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.text }} numberOfLines={1}>
-                                    Full Revision
-                                </Text>
-                                <Text style={{ fontSize: 10, color: theme.textSecondary }} numberOfLines={1}>
-                                    Step-by-step audio
-                                </Text>
-                            </View>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            activeOpacity={0.8}
-                            onPress={() => navigation.navigate('VeeruTutor', { chapter, initialMode: 'SHORT_RECALL' })}
-                            style={{
-                                flex: 1,
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                paddingHorizontal: 10,
-                                paddingVertical: 8,
-                                borderRadius: 10,
-                                backgroundColor: isDarkMode ? '#0f172a' : '#f8fafc',
-                                borderWidth: 1,
-                                borderColor: isDarkMode ? '#334155' : '#e2e8f0',
-                            }}
-                        >
-                            <View style={{
-                                width: 30,
-                                height: 30,
-                                borderRadius: 8,
-                                backgroundColor: isDarkMode ? '#451a03' : '#fef3c7',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                marginRight: 8,
-                            }}>
-                                <Ionicons name="flash-outline" size={16} color={isDarkMode ? '#fcd34d' : '#d97706'} />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.text }} numberOfLines={1}>
-                                    Recall Chapter
-                                </Text>
-                                <Text style={{ fontSize: 10, color: theme.textSecondary }} numberOfLines={1}>
-                                    Quick voice recall
-                                </Text>
-                            </View>
-                        </TouchableOpacity>
-                    </View>
-                </View>
 
                 {/* Main Content Area */}
                 {renderContent()}

@@ -397,6 +397,7 @@ ${schemaBlock}`;
                 t = dec.value.replace(/\u00A0/g, ' ');
             }
             t = t.replace(/\\(\r?\n)/g, '$1');
+            t = t.replace(/\\(?!["\\/bfnrtu])/g, '');
             t = t.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
             const first = t.indexOf('{');
             const last = t.lastIndexOf('}');

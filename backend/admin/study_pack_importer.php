@@ -35,6 +35,8 @@ function cleanJsonPayload(string $raw): string {
     }
     // Strip markdown escaping backslashes at end of lines (e.g. ",\ or {\)
     $text = preg_replace('/\\\\(\r?\n)/', '$1', $text);
+    // Strip invalid markdown backslash escapes inside strings (e.g. \_ \* \- \')
+    $text = preg_replace('/\\\\(?!["\\\\\/bfnrtu])/', '', $text);
     $text = preg_replace('/^```(?:json)?\s*/i', '', $text);
     $text = preg_replace('/\s*```$/', '', $text);
     $text = trim($text);
@@ -894,8 +896,9 @@ RETURN ONLY THIS EXACT JSON SCHEMA:
                 dec.innerHTML = t;
                 t = dec.value.replace(/\u00A0/g, ' ');
             }
-            // Strip markdown line-end backslashes (e.g. ",\ or {\)
+            // Strip markdown line-end backslashes (e.g. ",\ or {\) and invalid markdown escapes (e.g. \_ \*)
             t = t.replace(/\\(\r?\n)/g, '$1');
+            t = t.replace(/\\(?!["\\/bfnrtu])/g, '');
             t = t.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
             const first = t.indexOf('{');
             const last = t.lastIndexOf('}');

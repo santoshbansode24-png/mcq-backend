@@ -56,6 +56,7 @@ try {
         $cleanJson = str_replace("\xC2\xA0", ' ', $cleanJson);
     }
     $cleanJson = preg_replace('/\\\\(\r?\n)/', '$1', $cleanJson);
+    $cleanJson = preg_replace('/\\\\(?!["\\\\\/bfnrtu])/', '', $cleanJson);
     $cleanJson = preg_replace('/^```(?:json)?\s*/i', '', $cleanJson);
     $cleanJson = preg_replace('/\s*```$/', '', $cleanJson);
     $cleanJson = preg_replace('/,\s*([\]}])/m', '$1', $cleanJson);

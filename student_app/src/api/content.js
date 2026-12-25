@@ -83,15 +83,17 @@ export const fetchNotes = async (chapterId, forceRefresh = false) => {
 
     if (!forceRefresh) {
         const cached = await dataCache.get(cacheKey, 'notes');
-        if (cached) {
+        const cachedItems = Array.isArray(cached) ? cached : cached?.data;
+        if (Array.isArray(cachedItems) && cachedItems.length > 0) {
             return cached;
         }
     }
 
     try {
         const response = await axios.get(`${API_URL}/get_notes.php?chapter_id=${chapterId}`);
+        const items = Array.isArray(response.data) ? response.data : response.data?.data;
 
-        if (response.data && response.data.status === 'success') {
+        if (response.data && response.data.status === 'success' && Array.isArray(items) && items.length > 0) {
             await dataCache.set(cacheKey, response.data, 'notes');
         }
 
@@ -110,15 +112,17 @@ export const fetchVideos = async (chapterId, forceRefresh = false) => {
 
     if (!forceRefresh) {
         const cached = await dataCache.get(cacheKey, 'videos');
-        if (cached) {
+        const cachedItems = Array.isArray(cached) ? cached : cached?.data;
+        if (Array.isArray(cachedItems) && cachedItems.length > 0) {
             return cached;
         }
     }
 
     try {
         const response = await axios.get(`${API_URL}/get_videos.php?chapter_id=${chapterId}`);
+        const items = Array.isArray(response.data) ? response.data : response.data?.data;
 
-        if (response.data && response.data.status === 'success') {
+        if (response.data && response.data.status === 'success' && Array.isArray(items) && items.length > 0) {
             await dataCache.set(cacheKey, response.data, 'videos');
         }
 
@@ -163,10 +167,15 @@ export const fetchFlashcards = async (chapterId, forceRefresh = false, lang = 'e
 
 export const fetchQuickRevision = async (chapterId, forceRefresh = false, lang = 'en') => {
     const cacheKey = `quick_rev_${chapterId}_${lang}`;
+    const hasQuickRevPoints = (payload) => {
+        const d = payload?.data ?? payload;
+        const pts = Array.isArray(d) ? d[0]?.key_points : d?.key_points;
+        return Array.isArray(pts) && pts.length > 0;
+    };
 
     if (!forceRefresh) {
         const cached = await dataCache.get(cacheKey, 'quick_revision');
-        if (cached) {
+        if (cached && hasQuickRevPoints(cached)) {
             return cached;
         }
     }
@@ -174,7 +183,7 @@ export const fetchQuickRevision = async (chapterId, forceRefresh = false, lang =
     try {
         const response = await axios.get(`${API_URL}/get_quick_revision.php?chapter_id=${chapterId}&lang=${lang}`);
 
-        if (response.data && response.data.status === 'success') {
+        if (response.data && response.data.status === 'success' && hasQuickRevPoints(response.data)) {
             await dataCache.set(cacheKey, response.data, 'quick_revision');
         }
 

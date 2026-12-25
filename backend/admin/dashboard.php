@@ -268,13 +268,18 @@ try {
         <div style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); padding: 22px 28px; border-radius: 16px; margin-bottom: 26px; display: flex; justify-content: space-between; align-items: center; color: white; box-shadow: 0 8px 20px rgba(79, 70, 229, 0.22); flex-wrap: wrap; gap: 14px;">
             <div>
                 <h2 style="font-size: 20px; font-weight: 800; margin-bottom: 4px;">
-                    🎙️ Veeru AI Voice Tutor (PDF → Marathi, Hindi &amp; English)
+                    🎙️ Veeru AI Voice Tutor (Marathi &amp; English) + 3-Step Study Pack
                 </h2>
-                <p style="font-size: 13px; opacity: 0.92; margin: 0;">Upload any Chapter PDF and generate interactive voice lessons in all 3 languages with English technical terms.</p>
+                <p style="font-size: 13px; opacity: 0.92; margin: 0;">Generate ₹0 JSON voice lessons (MR + EN) or import MCQs, Flashcards, Quick Revision &amp; Reels in 3 clean steps.</p>
             </div>
-            <a href="veeru_tutor.php" style="background: white; color: #4f46e5; padding: 11px 22px; border-radius: 10px; text-decoration: none; font-weight: 800; font-size: 14px; white-space: nowrap;">
-                Open Veeru AI Tutor →
-            </a>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <a href="veeru_tutor.php" style="background: white; color: #4f46e5; padding: 11px 20px; border-radius: 10px; text-decoration: none; font-weight: 800; font-size: 14px; white-space: nowrap;">
+                    Open Veeru AI Tutor →
+                </a>
+                <a href="study_pack_importer.php" style="background: #10b981; color: white; padding: 11px 20px; border-radius: 10px; text-decoration: none; font-weight: 800; font-size: 14px; white-space: nowrap;">
+                    📦 3-Step Study Pack →
+                </a>
+            </div>
         </div>
 
         <!-- Statistics -->

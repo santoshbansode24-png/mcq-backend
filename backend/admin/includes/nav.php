@@ -20,6 +20,7 @@ $nav_board = $_SESSION['admin_selected_board'] ?? 'CBSE';
         <?php else: ?>
             <li><a href="dashboard.php" class="<?php echo $current_page === 'dashboard.php' ? 'active' : ''; ?>"><i class="fa-solid fa-house"></i> Dashboard</a></li>
             <li><a href="veeru_tutor.php" class="<?php echo $current_page === 'veeru_tutor.php' ? 'active' : ''; ?>" style="color:#4f46e5; font-weight:700;"><i class="fa-solid fa-microphone"></i> Veeru AI Voice Tutor</a></li>
+            <li><a href="study_pack_importer.php" class="<?php echo $current_page === 'study_pack_importer.php' ? 'active' : ''; ?>" style="color:#059669; font-weight:700;"><i class="fa-solid fa-box-open"></i> 3-Step Study Pack</a></li>
             <li><a href="mcqs.php" class="<?php echo $current_page === 'mcqs.php' ? 'active' : ''; ?>"><i class="fa-solid fa-list-check"></i> MCQs</a></li>
             <li><a href="flashcards.php" class="<?php echo $current_page === 'flashcards.php' ? 'active' : ''; ?>"><i class="fa-solid fa-bolt"></i> Flashcards</a></li>
             <li><a href="quick_revision.php" class="<?php echo $current_page === 'quick_revision.php' ? 'active' : ''; ?>"><i class="fa-solid fa-clock-rotate-left"></i> Revision</a></li>

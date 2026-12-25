@@ -500,6 +500,12 @@ const ChapterContentScreen = ({ navigation, route }) => {
         // STALE-WHILE-REVALIDATE PATTERN
         let hasFreshCache = false;
         let hasAnyCache = false;
+        const unwrapList = (val) => {
+            if (Array.isArray(val)) return val;
+            if (val && Array.isArray(val.data)) return val.data;
+            return null;
+        };
+
         if (!isRefreshing) {
             try {
                 const cacheKeyMap = {
@@ -512,15 +518,17 @@ const ChapterContentScreen = ({ navigation, route }) => {
 
                 const cacheKey = cacheKeyMap[currentTab];
                 if (cacheKey) {
-                    const freshData = await dataCache.get(cacheKey, currentTab.toLowerCase());
-                    if (freshData) {
-                        processLoadedData(freshData, false, currentTab);
+                    const freshRaw = await dataCache.get(cacheKey, currentTab.toLowerCase());
+                    const freshItems = unwrapList(freshRaw);
+                    if (freshItems && freshItems.length > 0) {
+                        processLoadedData(freshItems, false, currentTab);
                         hasFreshCache = true;
                         hasAnyCache = true;
                     } else {
-                        const staleData = await dataCache.getStale(cacheKey);
-                        if (staleData) {
-                            processLoadedData(staleData, false, currentTab);
+                        const staleRaw = await dataCache.getStale(cacheKey);
+                        const staleItems = unwrapList(staleRaw);
+                        if (staleItems && staleItems.length > 0) {
+                            processLoadedData(staleItems, false, currentTab);
                             hasAnyCache = true;
                         }
                     }
@@ -589,9 +597,12 @@ const ChapterContentScreen = ({ navigation, route }) => {
 
     const processLoadedData = (responseData, isFresh = true, targetTab = null) => {
         const actingTab = targetTab || activeTab;
+        const unwrapped = (responseData && !Array.isArray(responseData) && Array.isArray(responseData.data))
+            ? responseData.data
+            : responseData;
 
         if (actingTab === 'MCQs') {
-            const allMcqs = Array.isArray(responseData) ? responseData : [];
+            const allMcqs = Array.isArray(unwrapped) ? unwrapped : [];
             const chunks = [];
             for (let i = 0; i < allMcqs.length; i += 10) {
                 chunks.push(allMcqs.slice(i, i + 10));
@@ -612,7 +623,7 @@ const ChapterContentScreen = ({ navigation, route }) => {
 
             if (isFresh) loadSetStatus('mcq');
         } else if (actingTab === 'Flashcards') {
-            const allCards = Array.isArray(responseData) ? responseData : [];
+            const allCards = Array.isArray(unwrapped) ? unwrapped : [];
             const chunks = [];
             for (let i = 0; i < allCards.length; i += 10) {
                 chunks.push(allCards.slice(i, i + 10));
@@ -621,9 +632,9 @@ const ChapterContentScreen = ({ navigation, route }) => {
             setFlashcardsDataState(allCards);
             if (isFresh) loadSetStatus('flashcard');
         } else if (actingTab === 'QuickRevision') {
-            const raw = Array.isArray(responseData) 
-                ? (responseData[0]?.key_points || []) 
-                : (responseData?.key_points || []);
+            const raw = Array.isArray(unwrapped)
+                ? (unwrapped[0]?.key_points || [])
+                : (unwrapped?.key_points || []);
             let validPoints = Array.isArray(raw) ? raw : [];
             if (validPoints.length > 0 && validPoints[0]?.q?.toString().trim().toLowerCase() === 'question') {
                 validPoints = validPoints.slice(1);
@@ -632,9 +643,9 @@ const ChapterContentScreen = ({ navigation, route }) => {
             setRevisionData(validPoints);
             setRevisionDataItems(validPoints);
         } else if (actingTab === 'Notes') {
-            setNotesData(Array.isArray(responseData) ? responseData : []);
+            setNotesData(Array.isArray(unwrapped) ? unwrapped : []);
         } else if (actingTab === 'Videos') {
-            setVideosData(Array.isArray(responseData) ? responseData : []);
+            setVideosData(Array.isArray(unwrapped) ? unwrapped : []);
         }
     };
 

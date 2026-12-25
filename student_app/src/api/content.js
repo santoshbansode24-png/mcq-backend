@@ -54,15 +54,17 @@ export const fetchMCQs = async (chapterId, forceRefresh = false, lang = 'en') =>
 
     if (!forceRefresh) {
         const cached = await dataCache.get(cacheKey, 'mcqs');
-        if (cached) {
+        const cachedItems = Array.isArray(cached) ? cached : cached?.data;
+        if (Array.isArray(cachedItems) && cachedItems.length > 0) {
             return cached;
         }
     }
 
     try {
         const response = await axios.get(`${API_URL}/get_mcqs.php?chapter_id=${chapterId}&lang=${lang}`);
+        const items = Array.isArray(response.data) ? response.data : response.data?.data;
 
-        if (response.data && response.data.status === 'success') {
+        if (response.data && response.data.status === 'success' && Array.isArray(items) && items.length > 0) {
             await dataCache.set(cacheKey, response.data, 'mcqs');
         }
 
@@ -135,7 +137,8 @@ export const fetchFlashcards = async (chapterId, forceRefresh = false, lang = 'e
 
     if (!forceRefresh) {
         const cached = await dataCache.get(cacheKey, 'flashcards');
-        if (cached) {
+        const cachedItems = Array.isArray(cached) ? cached : cached?.data;
+        if (Array.isArray(cachedItems) && cachedItems.length > 0) {
             return cached;
         }
     }
@@ -145,7 +148,7 @@ export const fetchFlashcards = async (chapterId, forceRefresh = false, lang = 'e
         const responseData = response.data?.data || (Array.isArray(response.data) ? response.data : null);
         const isSuccess = response.data?.status === 'success' || (Array.isArray(response.data) && response.data.length > 0);
 
-        if (isSuccess && responseData) {
+        if (isSuccess && Array.isArray(responseData) && responseData.length > 0) {
             await dataCache.set(cacheKey, response.data, 'flashcards');
         }
         return response.data;

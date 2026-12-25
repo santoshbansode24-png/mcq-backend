@@ -116,6 +116,7 @@ try {
         }
 
         $mcq['is_translated'] = $isTranslated;
+        $mcq['has_mr'] = ($lang === 'mr' && $isTranslated);
         $mcqs[] = $mcq;
     }
     

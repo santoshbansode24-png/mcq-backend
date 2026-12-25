@@ -436,6 +436,7 @@ const ChapterContentScreen = ({ navigation, route }) => {
     }, [isFocused, activeTab]);
 
     const isInitialMountRef = useRef(true);
+    const prevContentLangRef = useRef(contentLang);
 
     useEffect(() => {
         if (isFocused && chapter?.chapter_id) {
@@ -448,10 +449,13 @@ const ChapterContentScreen = ({ navigation, route }) => {
     useEffect(() => {
         if (isInitialMountRef.current) {
             isInitialMountRef.current = false;
+            prevContentLangRef.current = contentLang;
             return;
         }
+        const langChanged = prevContentLangRef.current !== contentLang;
+        prevContentLangRef.current = contentLang;
         if (isFocused && chapter?.chapter_id) {
-            loadContent(false, false);
+            loadContent(false, langChanged);
         }
     }, [activeTab, contentLang]);
 
@@ -520,7 +524,8 @@ const ChapterContentScreen = ({ navigation, route }) => {
                 if (cacheKey) {
                     const freshRaw = await dataCache.get(cacheKey, currentTab.toLowerCase());
                     const freshItems = unwrapList(freshRaw);
-                    if (freshItems && freshItems.length > 0) {
+                    const needsMr = (contentLang === 'mr') && freshItems && freshItems.some(it => it && it.is_translated === false);
+                    if (freshItems && freshItems.length > 0 && !needsMr) {
                         processLoadedData(freshItems, false, currentTab);
                         hasFreshCache = true;
                         hasAnyCache = true;
@@ -616,7 +621,7 @@ const ChapterContentScreen = ({ navigation, route }) => {
                 const updatedQuiz = quizQuestions.map(q => byId.get(String(q.mcq_id)) || q);
                 setQuizQuestions(updatedQuiz);
 
-                if (contentLang === 'mr' && updatedQuiz.some(q => !q.has_mr)) {
+                if (contentLang === 'mr' && updatedQuiz.some(q => !(q.has_mr || q.is_translated))) {
                     ensureMarathiQuizQuestions(updatedQuiz, allMcqs);
                 }
             }
@@ -716,7 +721,7 @@ const ChapterContentScreen = ({ navigation, route }) => {
     };
 
     const ensureMarathiQuizQuestions = async (questionsList, currentAllMcqs = null) => {
-        const missing = questionsList.filter(q => !q.has_mr);
+        const missing = questionsList.filter(q => !(q.has_mr || q.is_translated));
         if (missing.length === 0) return;
 
         setTranslatingContent(true);
@@ -763,7 +768,7 @@ const ChapterContentScreen = ({ navigation, route }) => {
         setUserAnswers({});
         resetQuestionState();
 
-        if (contentLang === 'mr' && shuffledQuestions.some(q => !q.has_mr)) {
+        if (contentLang === 'mr' && shuffledQuestions.some(q => !(q.has_mr || q.is_translated))) {
             ensureMarathiQuizQuestions(shuffledQuestions);
         }
     };

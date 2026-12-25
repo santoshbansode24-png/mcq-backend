@@ -42,7 +42,9 @@ $subjects = $subjectsStmt->fetchAll(PDO::FETCH_ASSOC);
 
 $chaptersStmt = $pdo->prepare("
     SELECT ch.chapter_id, ch.chapter_name, ch.subject_id,
+        SUM(CASE WHEN tt.language = 'mr' THEN 1 ELSE 0 END) AS mr_topics,
         SUM(CASE WHEN tt.language = 'mr' AND tt.audio_path IS NOT NULL THEN 1 ELSE 0 END) AS mr_audio,
+        SUM(CASE WHEN tt.language = 'en' THEN 1 ELSE 0 END) AS en_topics,
         SUM(CASE WHEN tt.language = 'en' AND tt.audio_path IS NOT NULL THEN 1 ELSE 0 END) AS en_audio
     FROM chapters ch
     JOIN subjects s ON ch.subject_id = s.subject_id
@@ -112,6 +114,7 @@ $chapters = $chaptersStmt->fetchAll(PDO::FETCH_ASSOC);
         th { font-size: 12px; color: #6b7280; text-transform: uppercase; }
         .badge { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; }
         .badge-yes { background: #dcfce7; color: #166534; }
+        .badge-warn { background: #fef3c7; color: #92400e; }
         .badge-no { background: #f3f4f6; color: #6b7280; }
     </style>
 </head>
@@ -284,14 +287,14 @@ $chapters = $chaptersStmt->fetchAll(PDO::FETCH_ASSOC);
                 chapSel.appendChild(opt);
 
                 const tr = document.createElement('tr');
+                tr.setAttribute('data-chapter-id', c.chapter_id);
                 const tdName = document.createElement('td');
                 tdName.textContent = c.chapter_name;
                 const tdMr = document.createElement('td');
-                tdMr.innerHTML = `<span class="badge ${c.mr_audio > 0 ? 'badge-yes' : 'badge-no'}">${Number(c.mr_audio) || 0}</span>`;
                 const tdEn = document.createElement('td');
-                tdEn.innerHTML = `<span class="badge ${c.en_audio > 0 ? 'badge-yes' : 'badge-no'}">${Number(c.en_audio) || 0}</span>`;
                 tr.append(tdName, tdMr, tdEn);
                 statusBody.appendChild(tr);
+                renderChapterBadges(c.chapter_id, Number(c.mr_topics) || 0, Number(c.mr_audio) || 0, Number(c.en_topics) || 0, Number(c.en_audio) || 0);
             });
             chapSel.disabled = false;
             refreshJsonBtn();
@@ -452,6 +455,33 @@ ${schemaBlock}`;
             reader.readAsText(file, 'UTF-8');
         });
 
+        function formatLangBadge(topics, audio) {
+            if (audio > 0) {
+                return `<span class="badge badge-yes">${audio} audio (${topics} txt)</span>`;
+            }
+            if (topics > 0) {
+                return `<span class="badge badge-warn">${topics} txt (0 audio)</span>`;
+            }
+            return `<span class="badge badge-no">0</span>`;
+        }
+
+        function renderChapterBadges(chapterId, mrTopics, mrAudio, enTopics, enAudio) {
+            const row = statusBody.querySelector(`tr[data-chapter-id="${chapterId}"]`);
+            if (!row) return;
+            const cells = row.querySelectorAll('td');
+            if (cells.length >= 3) {
+                cells[1].innerHTML = formatLangBadge(mrTopics, mrAudio);
+                cells[2].innerHTML = formatLangBadge(enTopics, enAudio);
+            }
+            const chObj = chapters.find(ch => String(ch.chapter_id) === String(chapterId));
+            if (chObj) {
+                chObj.mr_topics = mrTopics;
+                chObj.mr_audio = mrAudio;
+                chObj.en_topics = enTopics;
+                chObj.en_audio = enAudio;
+            }
+        }
+
         function refreshJsonBtn() {
             submitJsonBtn.disabled = !(chapSel.value && jsonValid);
         }
@@ -476,12 +506,25 @@ ${schemaBlock}`;
                 const data = await res.json();
                 if (data.status === 'success') {
                     const s = data.summary || {};
+                    const mrT = s.mr?.topics_saved || 0, mrA = s.mr?.audio_generated || 0;
+                    const enT = s.en?.topics_saved || 0, enA = s.en?.audio_generated || 0;
+                    const chObj = chapters.find(ch => String(ch.chapter_id) === String(chapSel.value)) || {};
+                    renderChapterBadges(
+                        chapSel.value,
+                        s.mr ? mrT : (Number(chObj.mr_topics) || 0),
+                        s.mr ? mrA : (Number(chObj.mr_audio) || 0),
+                        s.en ? enT : (Number(chObj.en_topics) || 0),
+                        s.en ? enA : (Number(chObj.en_audio) || 0)
+                    );
+                    const audioMissingWarn = (document.getElementById('genAudioJson').checked && (mrT + enT > 0) && (mrA + enA === 0))
+                        ? `<br><span style="color:#b45309; font-weight:700;">⚠️ Scripts saved, but 0 audio files were generated. Please check SARVAM_API_KEY / GEMINI_API_KEY on the server.</span>`
+                        : '';
                     statusBox.className = 'status-box status-ok';
                     statusBox.innerHTML = `
                         <strong>✅ ${data.message}</strong><br><br>
-                        ${s.mr ? `• <strong>Marathi (MR):</strong> ${s.mr.topics_saved || 0} topics, ${s.mr.audio_generated || 0} audio files<br>` : ''}
-                        ${s.en ? `• <strong>English (EN):</strong> ${s.en.topics_saved || 0} topics, ${s.en.audio_generated || 0} audio files<br>` : ''}
-                        <br>Refresh the page to see updated table counts!
+                        ${s.mr ? `• <strong>Marathi (MR):</strong> ${mrT} topics, ${mrA} audio files<br>` : ''}
+                        ${s.en ? `• <strong>English (EN):</strong> ${enT} topics, ${enA} audio files<br>` : ''}
+                        ${audioMissingWarn}
                     `;
                 } else {
                     throw new Error(data.message || 'Unknown error');
@@ -523,12 +566,14 @@ ${schemaBlock}`;
                 const data = await res.json();
                 if (data.status === 'success') {
                     const s = data.summary || {};
+                    const mrT = s.mr?.topics_saved || 0, mrA = s.mr?.audio_generated || 0;
+                    const enT = s.en?.topics_saved || 0, enA = s.en?.audio_generated || 0;
+                    renderChapterBadges(chapSel.value, mrT, mrA, enT, enA);
                     statusBox.className = 'status-box status-ok';
                     statusBox.innerHTML = `
                         <strong>✅ ${data.message}</strong><br><br>
-                        • <strong>Marathi (MR):</strong> ${s.mr?.topics_saved || 0} topics, ${s.mr?.audio_generated || 0} audio files<br>
-                        • <strong>English (EN):</strong> ${s.en?.topics_saved || 0} topics, ${s.en?.audio_generated || 0} audio files<br><br>
-                        Refresh the page to see updated table counts!
+                        • <strong>Marathi (MR):</strong> ${mrT} topics, ${mrA} audio files<br>
+                        • <strong>English (EN):</strong> ${enT} topics, ${enA} audio files
                     `;
                 } else {
                     throw new Error(data.message || 'Unknown error');

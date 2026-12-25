@@ -366,6 +366,7 @@ try {
             <li><a href="dashboard.php" class="active">Dashboard</a></li>
             <li><a href="scholarship_hub.php" style="color: #8E2DE2; font-weight: 700;">✨ Scholarship Studio (AI)</a></li>
             <li><a href="veeru_tutor.php" style="color: #4f46e5; font-weight: 700;">🎙️ Veeru AI Tutor (PDF)</a></li>
+            <li><a href="study_pack_importer.php" style="color: #059669; font-weight: 700;">📦 3-Step Study Pack (JSON)</a></li>
             <li><a href="scholarship_exams.php" style="color: #667eea; font-weight: 700;">🏆 Scholarship Exams</a></li>
             <li><a href="users.php">Users</a></li>
             <li><a href="classes.php">Classes</a></li>

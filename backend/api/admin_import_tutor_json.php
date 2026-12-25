@@ -1,7 +1,7 @@
 <?php
 /**
  * Admin Veeru AI Tutor: Import JSON Script (from Free ChatGPT / Gemini Web) -> Save to DB + Generate Sarvam AI Voices
- * POST: chapter_id, language (all|mr|hi|en), json_payload, generate_audio (1|0)
+ * POST: chapter_id, language (all|mr|en), json_payload, generate_audio (1|0)
  */
 @set_time_limit(300);
 header('Access-Control-Allow-Origin: *');
@@ -52,26 +52,27 @@ try {
     // Strip markdown code fences if copied from ChatGPT/Gemini
     $cleanJson = preg_replace('/^```(?:json)?\s*/i', '', $rawJson);
     $cleanJson = preg_replace('/\s*```$/', '', $cleanJson);
+    $cleanJson = preg_replace('/,\s*([\]}])/m', '$1', $cleanJson);
     $parsed = json_decode($cleanJson, true);
     if (!is_array($parsed) && preg_match('/\{.*\}/s', $cleanJson, $m)) {
-        $parsed = json_decode($m[0], true);
+        $parsed = json_decode(preg_replace('/,\s*([\]}])/m', '$1', $m[0]), true);
     }
 
     if (!is_array($parsed)) {
         throw new Exception('Invalid JSON format. Please copy the complete JSON object from ChatGPT / Gemini.');
     }
 
-    // Support both multi-language JSON ({ "mr": {...}, "hi": {...}, "en": {...} })
+    // Support both multi-language JSON ({ "mr": {...}, "en": {...} })
     // and single-language JSON ({ "full_topics": [...], "short_recall": {...} })
     $langPayloads = [];
-    if (isset($parsed['mr']) || isset($parsed['hi']) || isset($parsed['en'])) {
-        foreach (['mr', 'hi', 'en'] as $lc) {
+    if (isset($parsed['mr']) || isset($parsed['en'])) {
+        foreach (['mr', 'en'] as $lc) {
             if (!empty($parsed[$lc]) && is_array($parsed[$lc])) {
                 $langPayloads[$lc] = $parsed[$lc];
             }
         }
     } elseif (isset($parsed['full_topics']) || isset($parsed['short_recall']) || isset($parsed['topics'])) {
-        $lc = in_array($targetLang, ['mr', 'hi', 'en'], true) ? $targetLang : 'mr';
+        $lc = in_array($targetLang, ['mr', 'en'], true) ? $targetLang : 'mr';
         if (isset($parsed['topics']) && !isset($parsed['full_topics'])) {
             $parsed['full_topics'] = $parsed['topics'];
         }
@@ -79,7 +80,7 @@ try {
     }
 
     if (empty($langPayloads)) {
-        throw new Exception('JSON must contain "full_topics" / "short_recall" or language keys ("mr", "hi", "en").');
+        throw new Exception('JSON must contain "full_topics" / "short_recall" or language keys ("mr", "en").');
     }
 
     $ins = $pdo->prepare("

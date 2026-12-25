@@ -57,7 +57,6 @@ try {
 
     $languages = [
         'mr' => 'Marathi',
-        'hi' => 'Hindi',
         'en' => 'English'
     ];
 
@@ -220,7 +219,7 @@ PROMPT;
 
     echo json_encode([
         'status' => 'success',
-        'message' => 'Chapter PDF extracted and all 3 languages (Marathi, Hindi, English) generated!',
+        'message' => 'Chapter PDF extracted and both languages (Marathi & English) generated!',
         'chapter_id' => $chapterId,
         'chapter_name' => $syllabus['chapter_name'],
         'summary' => $summary

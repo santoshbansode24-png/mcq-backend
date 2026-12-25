@@ -18,7 +18,7 @@ require_once __DIR__ . '/tutor_helpers.php';
 $chapterId = isset($_REQUEST['chapter_id']) ? intval($_REQUEST['chapter_id']) : 0;
 $userId = isset($_REQUEST['user_id']) ? intval($_REQUEST['user_id']) : 0;
 $language = strtolower(trim($_REQUEST['language'] ?? 'mr'));
-if (!in_array($language, ['mr', 'hi', 'en'], true)) {
+if (!in_array($language, ['mr', 'en'], true)) {
     $language = 'mr';
 }
 $mode = strtoupper(trim($_REQUEST['mode'] ?? 'FULL'));

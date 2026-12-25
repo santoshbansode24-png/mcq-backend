@@ -391,6 +391,12 @@ ${schemaBlock}`;
 
         function cleanJsJson(raw) {
             let t = raw.trim().replace(/^\uFEFF/, '');
+            if (/&#x?[\da-f]+;|&(?:quot|nbsp|amp|lt|gt|#39);/i.test(t)) {
+                const dec = document.createElement('textarea');
+                dec.innerHTML = t;
+                t = dec.value.replace(/\u00A0/g, ' ');
+            }
+            t = t.replace(/\\(\r?\n)/g, '$1');
             t = t.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
             const first = t.indexOf('{');
             const last = t.lastIndexOf('}');

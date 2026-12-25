@@ -49,8 +49,14 @@ try {
         exit();
     }
 
-    // Strip markdown code fences if copied from ChatGPT/Gemini
-    $cleanJson = preg_replace('/^```(?:json)?\s*/i', '', $rawJson);
+    // Decode HTML entities & strip markdown line-end backslashes / code fences
+    $cleanJson = $rawJson;
+    if (strpos($cleanJson, '&#') !== false || strpos($cleanJson, '&quot;') !== false || strpos($cleanJson, '&nbsp;') !== false) {
+        $cleanJson = html_entity_decode($cleanJson, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $cleanJson = str_replace("\xC2\xA0", ' ', $cleanJson);
+    }
+    $cleanJson = preg_replace('/\\\\(\r?\n)/', '$1', $cleanJson);
+    $cleanJson = preg_replace('/^```(?:json)?\s*/i', '', $cleanJson);
     $cleanJson = preg_replace('/\s*```$/', '', $cleanJson);
     $cleanJson = preg_replace('/,\s*([\]}])/m', '$1', $cleanJson);
     $parsed = json_decode($cleanJson, true);

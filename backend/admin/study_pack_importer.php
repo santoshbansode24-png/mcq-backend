@@ -28,6 +28,13 @@ require_once __DIR__ . '/../config/db.php';
 function cleanJsonPayload(string $raw): string {
     $text = trim($raw);
     $text = preg_replace('/^\xEF\xBB\xBF/', '', $text);
+    // Decode HTML entities if pasted from rich-text / escaped copy (e.g. &#x20;, &quot;)
+    if (strpos($text, '&#') !== false || strpos($text, '&quot;') !== false || strpos($text, '&nbsp;') !== false) {
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = str_replace("\xC2\xA0", ' ', $text);
+    }
+    // Strip markdown escaping backslashes at end of lines (e.g. ",\ or {\)
+    $text = preg_replace('/\\\\(\r?\n)/', '$1', $text);
     $text = preg_replace('/^```(?:json)?\s*/i', '', $text);
     $text = preg_replace('/\s*```$/', '', $text);
     $text = trim($text);
@@ -881,6 +888,14 @@ RETURN ONLY THIS EXACT JSON SCHEMA:
 
         function cleanJsJson(raw) {
             let t = raw.trim().replace(/^\uFEFF/, '');
+            // Decode HTML entities if pasted from rich-text (e.g. &#x20;, &quot;, &nbsp;)
+            if (/&#x?[\da-f]+;|&(?:quot|nbsp|amp|lt|gt|#39);/i.test(t)) {
+                const dec = document.createElement('textarea');
+                dec.innerHTML = t;
+                t = dec.value.replace(/\u00A0/g, ' ');
+            }
+            // Strip markdown line-end backslashes (e.g. ",\ or {\)
+            t = t.replace(/\\(\r?\n)/g, '$1');
             t = t.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
             const first = t.indexOf('{');
             const last = t.lastIndexOf('}');

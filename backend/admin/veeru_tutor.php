@@ -359,7 +359,7 @@ Class: ${cls} | Subject: ${sub} | Chapter: ${ch}
 I have attached the chapter PDF. Read the ENTIRE PDF page-by-page and break it down into clear, engaging spoken teaching topics (5 to 8 topics covering all main points, subpoints, definitions, and static facts).
 
 TASK: ${langInstruction}
-Return STRICTLY VALID UTF-8 JSON (no markdown fences, no commentary).
+Return STRICTLY VALID UTF-8 JSON wrapped inside a single \`\`\`json ... \`\`\` code block (no extra commentary outside it) so I can use the Copy Code button cleanly.
 
 VOICE & LANGUAGE RULES:
 1. For Marathi ("mr"): Write in natural, spoken Marathi that sounds warm and human—NOT robotic textbook translation. Keep all important scientific, technical, and English keywords in English (e.g., "Photosynthesis म्हणजेच प्रकाशसंश्लेषण...").

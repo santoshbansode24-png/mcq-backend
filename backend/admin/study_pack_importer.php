@@ -763,7 +763,7 @@ Board: ${boardName} | Class: ${cls} | Subject: ${sub} | Chapter: ${ch}
 I have attached the chapter PDF. Read the ENTIRE PDF strictly page-by-page from the first page to the last.
 Do NOT skip any topic, sub-topic, definition, static fact/data, table, formula, example, note, "Reflect", "Apply in Real Life", "Summary", or textbook exercise questions (including Synonyms, Antonyms, Grammar, and exam-oriented questions shown in the PDF—you MUST include those exact question types so it matches the student's syllabus 100%).
 
-STEP 1 TASK: Generate 40 to 60 original, high-quality, bilingual (English + Marathi) MCQs in STRICTLY VALID UTF-8 JSON format (no markdown fences, no commentary).
+STEP 1 TASK: Generate 40 to 60 original, high-quality, bilingual (English + Marathi) MCQs in STRICTLY VALID UTF-8 JSON format. Wrap the JSON inside a single \`\`\`json ... \`\`\` code block (no extra commentary outside it) so I can use the Copy Code button cleanly.
 
 STRICT RULES:
 1. Difficulty Ratio across the full set: 25% Easy (facts/definitions), 25% Medium (why/how/application), 50% Hard (multi-step reasoning, comparison, inference, tricky distinctions).
@@ -802,7 +802,7 @@ RETURN ONLY THIS EXACT JSON SCHEMA:
             }
 
             if (step === 2) {
-                return `Using the SAME attached PDF (${boardName} | ${cls} | ${sub} | ${ch}), now generate STEP 2: EXACTLY 50 high-quality Flashcards in STRICTLY VALID UTF-8 JSON format (no markdown fences, no commentary).
+                return `Using the SAME attached PDF (${boardName} | ${cls} | ${sub} | ${ch}), now generate STEP 2: EXACTLY 50 high-quality Flashcards in STRICTLY VALID UTF-8 JSON format. Wrap the JSON inside a single \`\`\`json ... \`\`\` code block (no extra commentary outside it) so I can use the Copy Code button cleanly.
 
 STRICT RULES:
 1. Cover all main points, sub-points, definitions, static facts, numbers, formulas, and PDF exercise items (including synonyms, antonyms, grammar, and exam questions).
@@ -824,7 +824,7 @@ RETURN ONLY THIS EXACT JSON SCHEMA:
 }`;
             }
 
-            return `Using the SAME attached PDF (${boardName} | ${cls} | ${sub} | ${ch}), now generate STEP 3: 15 Quick Revision Q&A + 10 to 15 Educational Reels in STRICTLY VALID UTF-8 JSON format (no markdown fences, no commentary).
+            return `Using the SAME attached PDF (${boardName} | ${cls} | ${sub} | ${ch}), now generate STEP 3: 15 Quick Revision Q&A + 10 to 15 Educational Reels in STRICTLY VALID UTF-8 JSON format. Wrap the JSON inside a single \`\`\`json ... \`\`\` code block (no extra commentary outside it) so I can use the Copy Code button cleanly.
 
 Do NOT skip any static data, definitions, formulas, or PDF exercise questions. Preserve all scientific symbols, units, and Unicode punctuation (‘ ’ “ ”). Escape internal double quotes properly.
 
